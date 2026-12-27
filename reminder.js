@@ -198,7 +198,8 @@
     host.innerHTML = html;
   }
 
-  function say(text, bad) { var m = $('rmMsg'); m.textContent = text; m.classList.toggle('bad', !!bad); }
+  var sayTimer = 0;
+  function say(text, bad) { var m = $('rmMsg'); m.textContent = text; m.classList.toggle('bad', !!bad); clearTimeout(sayTimer); sayTimer = setTimeout(function () { m.textContent = ''; }, 3000); }
 
   var MINROWS = 1, STARTROWS = 10;
   var SAVE_ICON = '<svg class="rm-save-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
@@ -292,13 +293,12 @@
 
     // Baris yang sudah pernah dikirim boleh diedit: data lama diperbarui, lalu WhatsApp dibuka dengan isi terbaru.
     var pid = row.getAttribute('data-pid'), prev = pid && data.filter(function (x) { return x.id === pid; })[0];
-    if (data.some(function (p) { return p !== prev && p.wa === wa && p.tanggal === tgl && p.jenis === r.j; })) {
-      row.classList.add('is-bad'); say('Pasien dengan nomor WA, tanggal, dan jenis pemeriksaan ini sudah tercatat.', true); return;
-    }
+    // Kirim ulang selalu boleh: pasien yang sama (nomor, tanggal, jenis, nama) diperbarui, bukan diduplikasi.
+    if (!prev) prev = data.filter(function (p) { return p.wa === wa && p.tanggal === tgl && p.jenis === r.j && p.nama.toLowerCase() === nama.toLowerCase(); })[0];
     if (prev) {
       Object.assign(prev, { nama: nama, wa: wa, jenis: r.j, dokter: r.d, jam: DOKTER[r.d], penjamin: r.p, petugas: petugas, tanggal: tgl });
       if (!save(data)) return say('Gagal menyimpan perubahan.', true);
-      openWA(prev); row.classList.remove('is-bad'); saveDraft(); render();
+      openWA(prev); row.setAttribute('data-pid', prev.id); row.classList.remove('is-bad'); row.classList.add('is-sent'); saveDraft(); render();
       say('Data ' + nama + ' diperbarui. WhatsApp dibuka dengan pesan terbaru.', false); return;
     }
 

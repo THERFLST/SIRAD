@@ -112,3 +112,5 @@ body .eyebrow{text-transform:none!important;letter-spacing:0!important;font-size
 #v-reminder .rm-bulk-defaults{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 #v-reminder .rm-bulk-field{flex:1 1 260px}
 #v-reminder #rmClearAll{margin:0;min-height:44px}
+#rmMsg:not(:empty),#rmMsg.bad:not(:empty){color:#fff!important}
+#v-reminder #rmForm #rmRows .rm-row .rm-row-send{background:#12659e!important;color:#fff!important}
