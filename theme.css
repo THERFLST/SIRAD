@@ -65,3 +65,11 @@ body:has(#v-reminder:not([hidden])) .shell{max-width:none}
 #v-reminder #rmRows .rm-row>.rm-x{grid-column:3;grid-row:1}
 #v-reminder .rm-row .f>span{position:static;width:auto;height:auto;clip-path:none;font-size:14px;font-weight:700}
 }
+/* Semua isian tampil penuh */
+body:has(#v-reminder:not([hidden])) .shell{width:calc(100% - 32px);max-width:none}
+#rmPaneKirim{padding-right:0!important}
+#v-reminder #rmForm .rm-rowshead,#v-reminder #rmRows .rm-row{grid-template-columns:36px minmax(var(--nw,240px),1.5fr) 150px minmax(215px,1.2fr) 140px 130px 140px 36px;min-width:1160px;max-width:1220px}
+#v-reminder #rmForm #rmRows{min-width:1160px;max-width:1220px}
+#v-reminder #rmRows .rm-row .rm-row-send{white-space:nowrap;padding:0 8px}
+#v-reminder #rmRows .rm-row .f :is(input,select){padding-left:8px;padding-right:4px}
+.wa-pop{position:fixed!important;width:320px;max-height:75vh!important;top:90px;bottom:auto!important;right:auto!important}

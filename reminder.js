@@ -244,6 +244,10 @@
   function isH1(tgl) { return !!tgl && tgl === addDays(todayKey(), 1); }
   // Tombol kirim WA di setiap baris hanya aktif bila tanggal pemeriksaan = besok (H-1).
   function updateSendState() {
+    // Lebarkan kolom nama mengikuti nama terpanjang agar tidak terpotong.
+    var longest = 0;
+    document.querySelectorAll('#rmRows .rn').forEach(function (el) { longest = Math.max(longest, el.value.length); });
+    if ($('rmForm')) $('rmForm').style.setProperty('--nw', Math.max(240, longest * 9 + 30) + 'px');
     var tgl = $('rmDate') ? $('rmDate').value : '', ok = isH1(tgl);
     var tip = ok ? '' : (tgl ? 'Hanya bisa dikirim H-1 (pemeriksaan besok, ' + shortDate(addDays(todayKey(), 1)) + ')' : 'Isi tanggal pemeriksaan (harus besok / H-1)');
     document.querySelectorAll('#rmRows .rm-row').forEach(function (row) {
@@ -373,12 +377,10 @@
     pop.innerHTML = '<div class="wa-head">' + esc(v('.rn') || 'Pasien') + (v('.rw') ? ' \u00b7 ' + esc(v('.rw')) : '') + '</div><div class="wa-body"><div class="wa-bubble">' + esc(msg).replace(/\*([^*\n]+)\*/g, '<b>$1</b>') + '</div></div>';
     clearTimeout(popTimer); pop.hidden = false;
     // Layar lebar: posisi di kanan (diatur CSS). Layar sempit: di samping tombol agar tidak menutupinya.
-    pop.style.left = pop.style.top = '';
-    if (window.innerWidth < 1200) {
-      var b = btn.getBoundingClientRect();
-      pop.style.left = Math.max(8, b.left - pop.offsetWidth - 10) + 'px';
-      pop.style.top = Math.max(8, Math.min(b.top, window.innerHeight - pop.offsetHeight - 8)) + 'px';
-    }
+    // Muncul di kanan tombol; bila ruang kanan tidak cukup, di kiri tombol.
+    var b = btn.getBoundingClientRect(), w = pop.offsetWidth;
+    pop.style.left = (b.right + 56 + w <= window.innerWidth ? b.right + 52 : Math.max(8, b.left - w - 10)) + 'px';
+    pop.style.top = Math.max(8, Math.min(b.top - 20, window.innerHeight - pop.offsetHeight - 8)) + 'px';
   }
   function bindExtras() {
     var rowsEl = $('rmRows');
