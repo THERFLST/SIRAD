@@ -285,11 +285,16 @@
     if (!isH1(tgl)) problem = 'Reminder hanya bisa dikirim pada H-1. Ubah tanggal pemeriksaan menjadi besok (' + longDate(addDays(todayKey(), 1)) + ').';
     if (problem) { $('rmDate').classList.add('is-missing'); say(problem, true); return; }
 
-    // Baris yang sudah pernah disimpan: cukup buka WhatsApp lagi, tanpa membuat data ganda.
+    // Baris yang sudah pernah dikirim boleh diedit: data lama diperbarui, lalu WhatsApp dibuka dengan isi terbaru.
     var pid = row.getAttribute('data-pid'), prev = pid && data.filter(function (x) { return x.id === pid; })[0];
-    if (prev) { openWA(prev); say('WhatsApp dibuka lagi untuk ' + prev.nama + '. Data tidak disimpan ganda.', false); return; }
-    if (data.some(function (p) { return p.wa === wa && p.tanggal === tgl && p.jenis === r.j; })) {
+    if (data.some(function (p) { return p !== prev && p.wa === wa && p.tanggal === tgl && p.jenis === r.j; })) {
       row.classList.add('is-bad'); say('Pasien dengan nomor WA, tanggal, dan jenis pemeriksaan ini sudah tercatat.', true); return;
+    }
+    if (prev) {
+      Object.assign(prev, { nama: nama, wa: wa, jenis: r.j, dokter: r.d, jam: DOKTER[r.d], penjamin: r.p, petugas: petugas, tanggal: tgl });
+      if (!save(data)) return say('Gagal menyimpan perubahan.', true);
+      openWA(prev); row.classList.remove('is-bad'); saveDraft(); render();
+      say('Data ' + nama + ' diperbarui. WhatsApp dibuka dengan pesan terbaru.', false); return;
     }
 
     var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
@@ -333,6 +338,59 @@
     renderRows(rows); saveDraft();
     say((saved ? saved + ' pasien tersimpan. ' : '') + (errs.length ? 'Perlu diperbaiki \u2192 ' + errs.join('; ') + '.' : ''), errs.length > 0);
     render();
+  }
+
+  // Navigasi tombol panah antar kolom, seperti spreadsheet.
+  function gridKeys(e) {
+    var el = e.target, row = el.closest('.rm-row'), k = e.key;
+    if (!row || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var text = el.tagName === 'INPUT';
+    if (k === 'F2' && text) { el.setSelectionRange(el.value.length, el.value.length); return; }
+    if (k === 'Enter' && text) k = 'ArrowDown';
+    var dx = k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0, dy = k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0;
+    if (!dx && !dy) return;
+    if (text && dx) {
+      var all = el.selectionStart === 0 && el.selectionEnd === el.value.length;
+      if (!all && (dx > 0 ? el.selectionStart < el.value.length : el.selectionEnd > 0)) return;
+    }
+    e.preventDefault();
+    var SEL = '.rn,.rw,.rj,.rd,.rp,[data-row-send],[data-rm]';
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#rmRows .rm-row'));
+    var cells = Array.prototype.slice.call(row.querySelectorAll(SEL)), c = cells.indexOf(el), next;
+    if (dy) { var r = rows[rows.indexOf(row) + dy]; next = r && r.querySelectorAll(SEL)[c]; if (next && next.disabled) next = r.querySelector('.rp'); }
+    else { do { c += dx; next = cells[c]; } while (next && next.disabled); }
+    if (!next) return;
+    next.focus(); if (next.tagName === 'INPUT') next.select();
+  }
+
+  // Pratinjau pesan bergaya WhatsApp saat kursor/fokus di tombol Kirim WA.
+  var pop = null, popTimer = 0;
+  function hidePop() { clearTimeout(popTimer); if (pop) pop.hidden = true; }
+  function hideSoon() { clearTimeout(popTimer); popTimer = setTimeout(hidePop, 250); }
+  function showPop(btn) {
+    var row = btn.closest('.rm-row'), v = function (s) { return row.querySelector(s).value.trim(); };
+    if (!pop) {
+      pop = document.createElement('div'); pop.className = 'wa-pop'; document.body.appendChild(pop);
+      pop.addEventListener('pointerenter', function () { clearTimeout(popTimer); });
+      pop.addEventListener('pointerleave', hideSoon);
+    }
+    clearTimeout(popTimer);
+    var msg = fill({ nama: v('.rn') || '(nama pasien)', jenis: v('.rj'), dokter: v('.rd'), penjamin: v('.rp'), petugas: $('rmPetugas').value || '(petugas)', tanggal: $('rmDate').value || addDays(todayKey(), 1) });
+    pop.innerHTML = '<div class="wa-head">' + esc(v('.rn') || 'Pasien') + (v('.rw') ? ' \u00b7 ' + esc(v('.rw')) : '') + '</div><div class="wa-body"><div class="wa-bubble">' + esc(msg).replace(/\*([^*\n]+)\*/g, '<b>$1</b>') + '</div></div>';
+    pop.hidden = false;
+    var b = btn.getBoundingClientRect(), h = window.innerHeight, up = b.top > h - b.bottom;
+    pop.style.maxHeight = Math.max(180, (up ? b.top : h - b.bottom) - 16) + 'px';
+    pop.style.left = Math.max(12, Math.min(b.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 12)) + 'px';
+    pop.style.top = up ? 'auto' : (b.bottom + 6) + 'px';
+    pop.style.bottom = up ? (h - b.top + 6) + 'px' : 'auto';
+  }
+  function bindExtras() {
+    var rowsEl = $('rmRows');
+    rowsEl.addEventListener('keydown', gridKeys);
+    ['pointerover', 'focusin'].forEach(function (ev) { rowsEl.addEventListener(ev, function (e) { var b = e.target.closest('[data-row-send]'); if (b) showPop(b); }); });
+    ['pointerout', 'focusout'].forEach(function (ev) { rowsEl.addEventListener(ev, function (e) { if (e.target.closest('[data-row-send]')) hideSoon(); }); });
+    rowsEl.addEventListener('click', hidePop);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hidePop(); });
   }
 
   function markSent(p) { p.status = 'terkirim'; p.dikirim = new Date().toISOString(); save(data); }
@@ -782,6 +840,7 @@
     if (!$('reminderApp')) return;
     shell(); render(); restoreDraft(); updateSendState();
     $('rmForm').addEventListener('submit', function (e) { e.preventDefault(); });
+    bindExtras();
     ['rmScanFile', 'rmScanCam'].forEach(function (id) { var el = $(id); if (el) el.addEventListener('change', function (e) { var fl = e.target.files; if (fl && fl.length) applyScanToForm(Array.prototype.slice.call(fl)); e.target.value = ''; }); });
     $('rmScanFill').addEventListener('click', applyScanAll);
     $('rmScanToggle').addEventListener('click', function () {

@@ -1,0 +1,27 @@
+/* Tema warna logo RS: biru, oranye, ungu, magenta, hijau muda */
+:root{--rs-blue:#12659e;--rs-orange:#ec810f;--rs-purple:#b478c0;--rs-pink:#e01890;--rs-lime:#b5e65a;
+--bg:#f3f7fb;--surface2:#f6f9fd;--border:#d7e3ee;--text:#10283a;--muted:#4b6274;--accent:#12659e;--accent-soft:#e2f0fa;--accent-ink:#0d4c78}
+html[data-theme=dark]{--bg:#0b141c;--surface:#121f2a;--surface2:#182836;--border:#294052;--text:#eaf2f8;--muted:#a3b8c8;--accent:#5cb3ec;--accent-soft:#143349;--accent-ink:#9ad2f7}
+:root,body,button,input,select,textarea{font-family:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif}
+body{font-size:15.5px}
+input,select,textarea{font-size:15px!important;font-weight:500}
+label,.hint,.muted{font-size:14px}
+h2{font-size:25px;font-weight:800;letter-spacing:-.01em}
+h3{font-size:17px;font-weight:700}
+body::after{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:60;background:linear-gradient(90deg,var(--rs-blue) 0 20%,var(--rs-orange) 0 40%,var(--rs-purple) 0 60%,var(--rs-pink) 0 80%,var(--rs-lime) 0)}
+[data-module=dashboard],[data-go=dashboard],#v-dashboard,[data-module=konvensional],[data-go=konvensional],#v-isi,#v-rekap,#v-export{--m:var(--rs-blue)}
+[data-module=usg],[data-go=usg],#v-usg{--m:var(--rs-orange)}
+[data-module=waktu],[data-go=waktu],#v-waktu{--m:var(--rs-purple)}
+[data-module=reminder],[data-go=reminder],#v-reminder{--m:var(--rs-pink)}
+[data-module=master],[data-go=master],#v-master{--m:#7fb51f}
+body .main-menu button[data-module]{box-shadow:inset 4px 0 0 var(--m)}
+body .main-menu button[data-module].is-active{background:color-mix(in srgb,var(--m) 17%,transparent);color:var(--text);font-weight:800}
+.dash-card{border-top:5px solid var(--m)!important}
+.view .section-title{border-bottom:3px solid var(--m);padding-bottom:12px}
+.rm-rowshead{background:var(--accent-soft);color:var(--accent-ink);font-weight:700;border-radius:8px;padding-top:9px;padding-bottom:9px}
+.rm-row :is(input,select,button):focus-visible{outline:3px solid var(--rs-pink);outline-offset:1px}
+.wa-pop{position:fixed;z-index:80;width:min(360px,calc(100vw - 24px));display:flex;flex-direction:column;border-radius:14px;overflow:hidden;box-shadow:0 14px 40px rgba(8,30,45,.35);background:#efe7dd;color:#111b21}
+.wa-pop[hidden]{display:none}
+.wa-head{background:#075e54;color:#fff;padding:10px 14px;font-weight:700;font-size:14px}
+.wa-body{overflow:auto;padding:12px}
+.wa-bubble{background:#d9fdd3;border-radius:10px 0 10px 10px;padding:9px 11px;font-size:13.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
