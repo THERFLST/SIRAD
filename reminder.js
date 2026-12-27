@@ -388,9 +388,24 @@
   }
   // Daftar pilihan sendiri: daftar bawaan browser menahan tombol panah saat terbuka.
   var dd = null, ddSel = null, ddAt = 0, ddMoved = false;
-  function closeList() { if (dd) dd.remove(); dd = ddSel = null; }
+  var ddQ = '';
+  function closeList() { if (dd) dd.remove(); dd = ddSel = null; ddQ = ''; }
+  // Ketik untuk menyaring pilihan, mis. "abd" -> ABDOMEN FULL, "fat" -> dr. Fatimah.
+  function filterList(q) {
+    ddQ = q; var first = -1;
+    Array.prototype.forEach.call(dd.children, function (c, n) {
+      c.hidden = !!q && (!ddSel.options[n].value || ddSel.options[n].text.toLowerCase().indexOf(q.toLowerCase()) < 0);
+      if (!c.hidden && first < 0) first = n;
+    });
+    if (q) dd.setAttribute('data-q', first < 0 ? q + ' (tidak ada)' : q); else dd.removeAttribute('data-q');
+    ddMoved = !!q && first >= 0;
+    markList(q ? first : ddSel.selectedIndex);
+  }
+  function stepList(d) {
+    for (var n = ddAt + d; n >= 0 && n < dd.children.length; n += d) if (!dd.children[n].hidden) return markList(n);
+  }
   function markList(i) {
-    ddAt = Math.max(0, Math.min(i, dd.children.length - 1));
+    ddAt = i < 0 && ddQ ? -1 : Math.max(0, Math.min(i, dd.children.length - 1));
     Array.prototype.forEach.call(dd.children, function (c, n) { c.classList.toggle('on', n === ddAt); });
   }
   function choose(i) {
@@ -416,11 +431,14 @@
     var el = e.target, k = e.key;
     if (el.tagName !== 'SELECT') return;
     var stop = function () { e.preventDefault(); e.stopPropagation(); };
+    var typing = ddSel === el && ddQ;
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && k.length === 1 && (k !== ' ' || typing)) { stop(); if (ddSel !== el) openList(el); filterList(ddQ + k); return; }
+    if (typing && k === 'Backspace') { stop(); filterList(ddQ.slice(0, -1)); return; }
     if (ddSel !== el) { if (k === 'Enter' || k === ' ' || k === 'F4' || (e.altKey && k === 'ArrowDown')) { stop(); openList(el); } return; }
-    if (k === 'ArrowDown' || k === 'ArrowUp') { stop(); ddMoved = true; markList(ddAt + (k === 'ArrowDown' ? 1 : -1)); }
-    else if (k === 'Enter' || k === ' ') { stop(); choose(ddAt); }
+    if (k === 'ArrowDown' || k === 'ArrowUp') { stop(); ddMoved = true; stepList(k === 'ArrowDown' ? 1 : -1); }
+    else if (k === 'Enter' || k === ' ') { stop(); if (ddAt >= 0) choose(ddAt); }
     else if (k === 'Escape') { stop(); closeList(); }
-    else if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Tab') { if (ddMoved) choose(ddAt); else closeList(); } // lalu pindah kolom
+    else if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Tab') { if (ddMoved && ddAt >= 0) choose(ddAt); else closeList(); } // lalu pindah kolom
   }
   function bindList(rowsEl) {
     rowsEl.addEventListener('keydown', listKeys, true);

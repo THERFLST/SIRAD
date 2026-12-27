@@ -114,3 +114,5 @@ body .eyebrow{text-transform:none!important;letter-spacing:0!important;font-size
 #v-reminder #rmClearAll{margin:0;min-height:44px}
 #rmMsg:not(:empty),#rmMsg.bad:not(:empty){color:#fff!important}
 #v-reminder #rmForm #rmRows .rm-row .rm-row-send{background:#12659e!important;color:#fff!important}
+.dd div[hidden]{display:none}
+.dd[data-q]::before{content:"Cari: " attr(data-q);display:block;padding:6px 10px;border-bottom:1px solid #cfdde9;font-size:13px;color:#4b6274}
