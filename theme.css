@@ -83,3 +83,5 @@ body:has(#v-reminder:not([hidden])) .shell{width:min(1220px,calc(100% - 32px));m
 .wa-pop .wa-bubble{font-size:12px;line-height:1.45}
 @keyframes wa-in{from{transform:translateX(calc(100% + 40px));opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.wa-pop{animation:none}}
+/* Preview selalu di satu titik: kanan, tengah layar */
+.wa-pop{top:0!important;bottom:0!important;margin:auto 0!important;height:fit-content}
