@@ -385,6 +385,54 @@
     pop.style.left = (space >= 230 ? window.innerWidth - w - 14 : Math.max(8, b.left - w - 10)) + 'px';
     pop.style.top = Math.max(8, Math.min(b.top - 20, window.innerHeight - pop.offsetHeight - 8)) + 'px';
   }
+  // Daftar pilihan sendiri: daftar bawaan browser menahan tombol panah saat terbuka.
+  var dd = null, ddSel = null, ddAt = 0, ddMoved = false;
+  function closeList() { if (dd) dd.remove(); dd = ddSel = null; }
+  function markList(i) {
+    ddAt = Math.max(0, Math.min(i, dd.children.length - 1));
+    Array.prototype.forEach.call(dd.children, function (c, n) { c.classList.toggle('on', n === ddAt); });
+  }
+  function choose(i) {
+    var sel = ddSel; sel.selectedIndex = i; closeList();
+    ['input', 'change'].forEach(function (t) { sel.dispatchEvent(new Event(t, { bubbles: true })); });
+  }
+  function openList(sel) {
+    closeList(); ddSel = sel; ddMoved = false;
+    dd = document.createElement('div'); dd.className = 'dd'; dd.setAttribute('role', 'listbox');
+    Array.prototype.forEach.call(sel.options, function (o, i) {
+      var it = document.createElement('div'); it.textContent = o.text || '(kosong)'; it.setAttribute('role', 'option');
+      it.addEventListener('pointerdown', function (e) { e.preventDefault(); choose(i); });
+      it.addEventListener('pointerenter', function () { markList(i); });
+      dd.appendChild(it);
+    });
+    document.body.appendChild(dd);
+    var r = sel.getBoundingClientRect(), h = dd.offsetHeight;
+    dd.style.minWidth = r.width + 'px'; dd.style.left = r.left + 'px';
+    dd.style.top = (r.bottom + h > window.innerHeight && r.top > h ? r.top - h : r.bottom) + 'px';
+    markList(sel.selectedIndex);
+  }
+  function listKeys(e) {
+    var el = e.target, k = e.key;
+    if (el.tagName !== 'SELECT') return;
+    var stop = function () { e.preventDefault(); e.stopPropagation(); };
+    if (ddSel !== el) { if (k === 'Enter' || k === ' ' || k === 'F4' || (e.altKey && k === 'ArrowDown')) { stop(); openList(el); } return; }
+    if (k === 'ArrowDown' || k === 'ArrowUp') { stop(); ddMoved = true; markList(ddAt + (k === 'ArrowDown' ? 1 : -1)); }
+    else if (k === 'Enter' || k === ' ') { stop(); choose(ddAt); }
+    else if (k === 'Escape') { stop(); closeList(); }
+    else if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Tab') { if (ddMoved) choose(ddAt); else closeList(); } // lalu pindah kolom
+  }
+  function bindList(rowsEl) {
+    rowsEl.addEventListener('keydown', listKeys, true);
+    rowsEl.addEventListener('mousedown', function (e) {
+      var sel = e.target.closest('select'); if (!sel) return;
+      e.preventDefault(); sel.focus();
+      if (ddSel === sel) closeList(); else openList(sel);
+    });
+    rowsEl.addEventListener('focusout', function (e) { if (e.target === ddSel) closeList(); });
+    window.addEventListener('scroll', closeList, true);
+    window.addEventListener('resize', closeList);
+  }
+
   function bindExtras() {
     var rowsEl = $('rmRows');
     pop = document.createElement('aside'); pop.className = 'wa-pop'; pop.hidden = true;
@@ -394,6 +442,7 @@
     ['pointerout', 'focusout'].forEach(function (ev) { rowsEl.addEventListener(ev, function (e) { if (e.target.closest('[data-row-send]')) hideSoon(); }); });
     rowsEl.addEventListener('click', hidePop);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hidePop(); });
+    bindList(rowsEl);
     rowsEl.addEventListener('keydown', gridKeys);
     ['pointerover', 'focusin'].forEach(function (ev) { rowsEl.addEventListener(ev, function (e) { var b = e.target.closest('[data-row-send]'); if (b) showPop(b); }); });
   }
