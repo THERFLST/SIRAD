@@ -209,11 +209,11 @@
   function rowHTML(i, v) {
     var n = i + 1;
     return '<div class="rm-row' + (v.bad ? ' is-bad' : '') + (v.pid ? ' is-sent' : '') + '"' + (v.pid ? ' data-pid="' + esc(v.pid) + '"' : '') + '><span class="rm-no">' + n + '</span>' +
-      '<input class="rn" type="text" maxlength="80" aria-label="Nama pasien baris ' + n + '" value="' + esc(v.n || '') + '">' +
-      '<input class="rw" type="tel" inputmode="tel" aria-label="No. WhatsApp baris ' + n + '" value="' + esc(v.w || '') + '">' +
-      '<select class="rj" aria-label="Jenis pemeriksaan baris ' + n + '">' + opts(JENIS, v.j || '', '') + '</select>' +
-      '<select class="rd" aria-label="Dokter baris ' + n + '">' + opts(Object.keys(DOKTER), v.d || '', '') + '</select>' +
-      '<select class="rp" aria-label="Penjamin baris ' + n + '">' + opts(PENJAMIN, v.p || '', '') + '</select>' +
+      '<label class="f f-n"><span>Nama pasien</span><input class="rn" type="text" maxlength="80" aria-label="Nama pasien baris ' + n + '" value="' + esc(v.n || '') + '"></label>' +
+      '<label class="f f-w"><span>No. WhatsApp</span><input class="rw" type="tel" inputmode="tel" aria-label="No. WhatsApp baris ' + n + '" value="' + esc(v.w || '') + '"></label>' +
+      '<label class="f f-j"><span>Jenis pemeriksaan</span><select class="rj" aria-label="Jenis pemeriksaan baris ' + n + '">' + opts(JENIS, v.j || '', '') + '</select></label>' +
+      '<label class="f f-d"><span>Dokter</span><select class="rd" aria-label="Dokter baris ' + n + '">' + opts(Object.keys(DOKTER), v.d || '', '') + '</select></label>' +
+      '<label class="f f-p"><span>Penjamin</span><select class="rp" aria-label="Penjamin baris ' + n + '">' + opts(PENJAMIN, v.p || '', '') + '</select></label>' +
       '<button type="button" class="primary-action rm-row-send" data-row-send aria-label="Kirim WA dan simpan">' + BTN_KIRIM + '</button>' +
       '<button type="button" class="rm-x" data-rm aria-label="Hapus baris ' + n + '">\u00d7</button></div>';
   }
@@ -363,34 +363,20 @@
     next.focus(); if (next.tagName === 'INPUT') next.select();
   }
 
-  // Pratinjau pesan bergaya WhatsApp saat kursor/fokus di tombol Kirim WA.
-  var pop = null, popTimer = 0;
-  function hidePop() { clearTimeout(popTimer); if (pop) pop.hidden = true; }
-  function hideSoon() { clearTimeout(popTimer); popTimer = setTimeout(hidePop, 250); }
+  // Pratinjau pesan bergaya WhatsApp di panel sebelah kanan.
+  var pop = null;
   function showPop(btn) {
     var row = btn.closest('.rm-row'), v = function (s) { return row.querySelector(s).value.trim(); };
-    if (!pop) {
-      pop = document.createElement('div'); pop.className = 'wa-pop'; document.body.appendChild(pop);
-      pop.addEventListener('pointerenter', function () { clearTimeout(popTimer); });
-      pop.addEventListener('pointerleave', hideSoon);
-    }
-    clearTimeout(popTimer);
     var msg = fill({ nama: v('.rn') || '(nama pasien)', jenis: v('.rj'), dokter: v('.rd'), penjamin: v('.rp'), petugas: $('rmPetugas').value || '(petugas)', tanggal: $('rmDate').value || addDays(todayKey(), 1) });
     pop.innerHTML = '<div class="wa-head">' + esc(v('.rn') || 'Pasien') + (v('.rw') ? ' \u00b7 ' + esc(v('.rw')) : '') + '</div><div class="wa-body"><div class="wa-bubble">' + esc(msg).replace(/\*([^*\n]+)\*/g, '<b>$1</b>') + '</div></div>';
-    pop.hidden = false;
-    var b = btn.getBoundingClientRect(), h = window.innerHeight, up = b.top > h - b.bottom;
-    pop.style.maxHeight = Math.max(180, (up ? b.top : h - b.bottom) - 16) + 'px';
-    pop.style.left = Math.max(12, Math.min(b.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 12)) + 'px';
-    pop.style.top = up ? 'auto' : (b.bottom + 6) + 'px';
-    pop.style.bottom = up ? (h - b.top + 6) + 'px' : 'auto';
   }
   function bindExtras() {
     var rowsEl = $('rmRows');
+    pop = document.createElement('aside'); pop.className = 'wa-pop';
+    pop.innerHTML = '<div class="wa-head">Preview WhatsApp</div><div class="wa-body">Arahkan kursor ke tombol Kirim WA untuk melihat pesannya.</div>';
+    $('rmForm').insertAdjacentElement('afterend', pop);
     rowsEl.addEventListener('keydown', gridKeys);
     ['pointerover', 'focusin'].forEach(function (ev) { rowsEl.addEventListener(ev, function (e) { var b = e.target.closest('[data-row-send]'); if (b) showPop(b); }); });
-    ['pointerout', 'focusout'].forEach(function (ev) { rowsEl.addEventListener(ev, function (e) { if (e.target.closest('[data-row-send]')) hideSoon(); }); });
-    rowsEl.addEventListener('click', hidePop);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hidePop(); });
   }
 
   function markSent(p) { p.status = 'terkirim'; p.dikirim = new Date().toISOString(); save(data); }
