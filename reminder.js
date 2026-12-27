@@ -364,17 +364,31 @@
   }
 
   // Pratinjau pesan bergaya WhatsApp di panel sebelah kanan.
-  var pop = null;
+  var pop = null, popTimer = 0;
+  function hidePop() { clearTimeout(popTimer); if (pop) pop.hidden = true; }
+  function hideSoon() { clearTimeout(popTimer); popTimer = setTimeout(hidePop, 200); }
   function showPop(btn) {
     var row = btn.closest('.rm-row'), v = function (s) { return row.querySelector(s).value.trim(); };
     var msg = fill({ nama: v('.rn') || '(nama pasien)', jenis: v('.rj'), dokter: v('.rd'), penjamin: v('.rp'), petugas: $('rmPetugas').value || '(petugas)', tanggal: $('rmDate').value || addDays(todayKey(), 1) });
     pop.innerHTML = '<div class="wa-head">' + esc(v('.rn') || 'Pasien') + (v('.rw') ? ' \u00b7 ' + esc(v('.rw')) : '') + '</div><div class="wa-body"><div class="wa-bubble">' + esc(msg).replace(/\*([^*\n]+)\*/g, '<b>$1</b>') + '</div></div>';
+    clearTimeout(popTimer); pop.hidden = false;
+    // Layar lebar: posisi di kanan (diatur CSS). Layar sempit: di samping tombol agar tidak menutupinya.
+    pop.style.left = pop.style.top = '';
+    if (window.innerWidth < 1200) {
+      var b = btn.getBoundingClientRect();
+      pop.style.left = Math.max(8, b.left - pop.offsetWidth - 10) + 'px';
+      pop.style.top = Math.max(8, Math.min(b.top, window.innerHeight - pop.offsetHeight - 8)) + 'px';
+    }
   }
   function bindExtras() {
     var rowsEl = $('rmRows');
-    pop = document.createElement('aside'); pop.className = 'wa-pop';
-    pop.innerHTML = '<div class="wa-head">Preview WhatsApp</div><div class="wa-body">Arahkan kursor ke tombol Kirim WA untuk melihat pesannya.</div>';
-    $('rmForm').insertAdjacentElement('afterend', pop);
+    pop = document.createElement('aside'); pop.className = 'wa-pop'; pop.hidden = true;
+    $('rmPaneKirim').appendChild(pop);
+    pop.addEventListener('pointerenter', function () { clearTimeout(popTimer); });
+    pop.addEventListener('pointerleave', hideSoon);
+    ['pointerout', 'focusout'].forEach(function (ev) { rowsEl.addEventListener(ev, function (e) { if (e.target.closest('[data-row-send]')) hideSoon(); }); });
+    rowsEl.addEventListener('click', hidePop);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hidePop(); });
     rowsEl.addEventListener('keydown', gridKeys);
     ['pointerover', 'focusin'].forEach(function (ev) { rowsEl.addEventListener(ev, function (e) { var b = e.target.closest('[data-row-send]'); if (b) showPop(b); }); });
   }

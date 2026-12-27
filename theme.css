@@ -54,8 +54,8 @@ body:has(#v-reminder:not([hidden])) .shell{max-width:none}
 #v-reminder #rmRows .rm-row .rm-row-send.is-ready:not(:disabled){background:var(--rs-blue)!important}
 #v-reminder #rmRows .rm-row .rm-x{min-height:34px;border-radius:50%;font-size:22px}
 #v-reminder #rmRows .rm-row :is(input,select,button):focus-visible{outline:3px solid var(--rs-pink);outline-offset:1px}
-.wa-pop{position:static;width:auto;margin-top:14px;max-height:none}
-@media(min-width:1200px){#rmPaneKirim{padding-right:316px}.wa-pop{position:fixed;right:14px;top:90px;bottom:14px;width:300px;margin:0;z-index:20}.wa-body{flex:1}}
+.wa-pop{position:fixed;z-index:80;width:300px;max-height:70vh}
+@media(min-width:1200px){#rmPaneKirim{padding-right:316px}.wa-pop{position:fixed;right:14px;top:90px;bottom:14px;max-height:none}.wa-body{flex:1}}
 @media(max-width:760px){
 #v-reminder .rm-rowshead{display:none}
 #v-reminder #rmRows{min-width:0;border-top:1px solid var(--border);border-radius:12px}
