@@ -102,3 +102,13 @@ body :is(input,select,textarea,button):is(:focus,:focus-visible),#v-reminder #rm
 .dd{position:fixed;z-index:90;background:#fff;color:#10283a;border:1px solid #3d8fd1;box-shadow:0 6px 18px rgba(8,30,45,.16);font-size:15px}
 .dd div{padding:7px 10px;cursor:pointer;white-space:nowrap}
 .dd div.on{background:#d6ebfa;color:#0b3d66}
+/* Tombol kirim selalu bisa diklik; redup bila belum lengkap */
+#v-reminder #rmForm #rmRows .rm-row .rm-row-send:not(.is-ready){opacity:.6;cursor:pointer}
+#rmMsg:not(:empty){position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:95;width:max-content;max-width:min(640px,92vw);margin:0;padding:12px 18px;background:#0b3d66;color:#fff;font-size:15px}
+#rmMsg.bad:not(:empty){background:#b42318}
+/* Label kecil biru di semua menu: huruf biasa, tidak gepeng */
+body .eyebrow{text-transform:none!important;letter-spacing:0!important;font-size:16px!important;font-weight:700}
+.rm-scan-tools{display:none!important}
+#v-reminder .rm-bulk-defaults{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+#v-reminder .rm-bulk-field{flex:1 1 260px}
+#v-reminder #rmClearAll{margin:0;min-height:44px}

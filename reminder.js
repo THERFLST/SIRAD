@@ -93,7 +93,7 @@
         '<div id="rmBanner" class="rm-banner" role="status" aria-live="polite"></div>' +
         '<div id="rmQueue" class="rm-queue" hidden></div>' +
         '<form id="rmForm" class="rm-batch" autocomplete="off">' +
-          '<div class="rm-batchhead"><h3>Input pasien</h3>' + '<button type=\"button\" id=\"rmClearAll\" class=\"danger\">Kosongkan semua isi</button>' + '</div>' +
+          '<div class="rm-batchhead"><h3>Input pasien</h3>'+'</div>' +
           '<div class="rm-shared">' +
             '<label>Petugas<select id="rmPetugas">' + opts(PETUGAS, lastPetugas, 'Pilih petugas') + '</select></label>' +
             '<label>Tanggal pemeriksaan (semua pasien)<input id="rmDate" type="date" min="' + todayKey() + '"></label>' +
@@ -109,6 +109,7 @@
           '<div class="rm-bulk-defaults">' +
             '<div class="rm-bulk-field"><label for="rmBulkDoctor">Dokter untuk semua pasien</label><div class="rm-bulk-control"><select id="rmBulkDoctor">' + opts(Object.keys(DOKTER), '', '') + '</select><button type="button" class="secondary" data-apply-doctor>Terapkan</button></div></div>' +
             '<div class="rm-bulk-field"><label for="rmBulkPayer">Penjamin untuk semua pasien</label><div class="rm-bulk-control"><select id="rmBulkPayer">' + opts(PENJAMIN, '', '') + '</select><button type="button" class="secondary" data-apply-payer>Terapkan</button></div></div>' +
+          '<button type=\"button\" id=\"rmClearAll\" class=\"danger\">Kosongkan semua isi</button>' +
           '</div>' +
           '<div class="rm-rowshead"><span>#</span><span>Nama pasien</span><span>No. WhatsApp</span><span>Jenis pemeriksaan</span><span>Dokter</span><span>Penjamin</span><span></span></div>' +
           '<div id="rmRows" class="rm-rows"></div>' +
@@ -253,7 +254,7 @@
     document.querySelectorAll('#rmRows .rm-row').forEach(function (row) {
       var b = row.querySelector('[data-row-send]'); if (!b) return;
       var full = ['.rn', '.rw', '.rj', '.rd', '.rp'].every(function (sel) { var el = row.querySelector(sel); return !!(el && el.value && el.value.trim()); });
-      b.disabled = !ok || !full;
+      b.disabled = false; // tetap bisa diklik supaya kolom yang kurang ditandai merah
       b.classList.toggle('is-ready', ok && full);
       b.title = !ok ? tip : (full ? '' : 'Lengkapi nama, WA, jenis, dokter, dan penjamin dulu');
     });
