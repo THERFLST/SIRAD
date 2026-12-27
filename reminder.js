@@ -378,8 +378,11 @@
     clearTimeout(popTimer); pop.hidden = false;
     // Layar lebar: posisi di kanan (diatur CSS). Layar sempit: di samping tombol agar tidak menutupinya.
     // Muncul di kanan tombol; bila ruang kanan tidak cukup, di kiri tombol.
-    var b = btn.getBoundingClientRect(), w = pop.offsetWidth;
-    pop.style.left = (b.right + 56 + w <= window.innerWidth ? b.right + 52 : Math.max(8, b.left - w - 10)) + 'px';
+    var b = btn.getBoundingClientRect(), space = window.innerWidth - b.right - 24;
+    pop.style.width = Math.max(230, Math.min(280, space)) + 'px';
+    var w = pop.offsetWidth;
+    // Menempel di tepi kanan layar; bila layar sempit, pindah ke kiri tombol.
+    pop.style.left = (space >= 230 ? window.innerWidth - w - 14 : Math.max(8, b.left - w - 10)) + 'px';
     pop.style.top = Math.max(8, Math.min(b.top - 20, window.innerHeight - pop.offsetHeight - 8)) + 'px';
   }
   function bindExtras() {

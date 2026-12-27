@@ -73,3 +73,13 @@ body:has(#v-reminder:not([hidden])) .shell{width:calc(100% - 32px);max-width:non
 #v-reminder #rmRows .rm-row .rm-row-send{white-space:nowrap;padding:0 8px}
 #v-reminder #rmRows .rm-row .f :is(input,select){padding-left:8px;padding-right:4px}
 .wa-pop{position:fixed!important;width:320px;max-height:75vh!important;top:90px;bottom:auto!important;right:auto!important}
+/* Form di tengah, preview berupa pop-up kecil dari kanan */
+body:has(#v-reminder:not([hidden])) .shell{width:min(1220px,calc(100% - 32px));margin-left:auto;margin-right:auto}
+#v-reminder #rmForm .rm-rowshead,#v-reminder #rmRows .rm-row{grid-template-columns:36px minmax(var(--nw,220px),1.5fr) 140px minmax(200px,1.2fr) 135px 115px 130px 34px;min-width:1100px;margin-left:auto;margin-right:auto}
+#v-reminder #rmForm #rmRows{min-width:1100px;margin:0 auto}
+.wa-pop{width:280px;max-height:70vh!important;border:1px solid var(--border);animation:wa-in .22s ease-out}
+.wa-pop .wa-head{font-size:13px;padding:8px 12px}
+.wa-pop .wa-body{padding:8px}
+.wa-pop .wa-bubble{font-size:12px;line-height:1.45}
+@keyframes wa-in{from{transform:translateX(calc(100% + 40px));opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.wa-pop{animation:none}}
