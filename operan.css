@@ -54,3 +54,11 @@
 #operanApp .op-card th,#operanApp .op-card td,.op-card th,.op-card td{border:1px solid #c2497a;padding:5px 7px;text-align:center}
 .op-card th{background:#f7a8c4}
 @media print{#printArea .op-card{max-width:none;box-shadow:none}}
+/* Kartu stok 2 kolom, berlanjut ke bawah */
+.op-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;margin:10px 0}
+.op-cards .op-card{padding:12px;overflow-x:auto;font-size:13px}
+#operanApp .op-cards th,#operanApp .op-cards td{padding:4px}
+#operanApp .op-card input.op-awal{width:90px;min-height:34px;padding:4px 8px;background:#fff;color:#3d0f22;border:1px solid #c2497a}
+.op-card-act{display:flex;gap:8px;margin-top:8px}
+#opMsg:not(:empty){position:sticky;bottom:8px;z-index:30;padding:8px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+@media (max-width:760px){.op-cards{grid-template-columns:minmax(0,1fr)}}

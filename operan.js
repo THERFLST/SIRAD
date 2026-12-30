@@ -31,7 +31,7 @@
     if (h < 7) d.setDate(d.getDate() - 1);
     return { date: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), shift: shift };
   }
-  var cur = now(), tab = 'stok', step = 1, cardCode = FILM;
+  var cur = now(), tab = 'stok', step = 1, cardQuery = '';
   var key = function () { return cur.date + '|' + cur.shift; };
   var isAdmin = function () { return document.body.dataset.role === 'admin'; };
 
@@ -115,8 +115,8 @@
         (rows.length ? '<div class="op-wrap"><table><thead><tr><th>Nama item</th><th>Dipakai</th><th>Masuk</th></tr></thead><tbody>' + rows.map(function (t) {
           return '<tr><td>' + esc(BY[t.code].name) + '</td><td>' + t.keluar + '</td><td>' + t.masuk + '</td></tr>';
         }).join('') + '</tbody></table></div>' : '<p>Tidak ada pemakaian.</p>') +
-        (isAdmin() ? '<button type="button" id="opUnvalid" class="danger">Batalkan validasi (admin)</button>' : '<p class="hint">Jika ada salah input, minta admin membatalkan validasi.</p>');
-      if ($('opUnvalid')) $('opUnvalid').onclick = function () {
+        '<button type="button" id="opUnvalid" class="danger">Batalkan validasi stok</button>';
+      $('opUnvalid').onclick = function () {
         if (!confirm('Batalkan validasi? Catatan sif ini di Kartu Stok akan dihapus dan dikembalikan ke isian.')) return;
         var mine = function (t) { return t.date === cur.date && t.shift === cur.shift; };
         var nextDraft = { petugas: v.petugas, items: db.trx.filter(mine).map(function (t) { return { code: t.code, keluar: t.keluar, masuk: t.masuk }; }) };
@@ -125,7 +125,8 @@
           var old = db.trx; db.trx = rest; var bad = ledger(x.code).some(function (r) { return r.sisa < 0; }); db.trx = old; return bad;
         });
         if (minus) return say('Tidak bisa dibatalkan: stok masuk sif ini sudah dipakai di sif berikutnya.', true);
-        db.trx = rest; db.draft[key()] = nextDraft; delete db.valid[key()]; save(); render();
+        db.trx = rest; db.draft[key()] = nextDraft; delete db.valid[key()];
+        if (save()) { render(); say('Validasi dibatalkan. Silakan perbaiki isian lalu validasi lagi.'); }
       };
       return;
     }
@@ -201,41 +202,70 @@
     };
   }
 
-  function cardRows() {
+  function cardRows(code) {
     var out = [];
-    ledger(cardCode).forEach(function (l) {
+    ledger(code).forEach(function (l) {
       var t = l.t, d = tgl(t.date);
       if (t.masuk) { if (out.length) out.push(['', '', '', '', '', '']); out.push([d.replace(/\/\d+$/, ''), 'Permintaan', t.masuk, '', l.masukBal, t.petugas]); }
       if (t.keluar) out.push(['', d + ' (' + t.shift + ')', '', t.keluar, l.sisa, t.petugas]);
     });
     return out;
   }
-  function cardHtml() {
-    var it = BY[cardCode], rows = cardRows();
-    while (rows.length < 12) rows.push(['', '', '', '', '', '']);
-    var field = function (l, v) { return '<div><span>' + l + '</span><b>' + esc(v) + '</b></div>'; };
+  // editable = true: tampilan layar (ada isian stok awal); false: untuk cetak.
+  function cardHtml(code, editable) {
+    var it = BY[code], rows = cardRows(code), min = editable ? 6 : 12;
+    while (rows.length < min) rows.push(['', '', '', '', '', '']);
+    var field = function (l, v) { return '<div><span>' + l + '</span><b>' + v + '</b></div>'; };
+    var awal = editable
+      ? '<input type="number" min="0" step="1" inputmode="numeric" class="op-awal" data-awal="' + code + '" value="' + startOf(code) + '" aria-label="Stok awal ' + esc(it.name) + '"> ' + esc(it.unit)
+      : esc(startOf(code) + ' ' + it.unit);
     return '<div class="op-card"><div class="op-card-top"><b>Rumah Sakit Setia Mitra</b><small>Jl. RS. Fatmawati No. 80-82 Jakarta Selatan<br>(T) 021-765 6000 (F) 021-765 6875</small></div><h3>KARTU PERSEDIAAN</h3>' +
-      '<div class="op-card-info">' + field('NAMA', it.name) + field('NO. KODE', it.code) + field('STOK AWAL', startOf(cardCode) + ' ' + it.unit) + '</div>' +
+      '<div class="op-card-info">' + field('NAMA', esc(it.name)) + field('NO. KODE', esc(it.code)) + field('STOK AWAL', awal) + '</div>' +
       '<table><thead><tr><th>Tgl.</th><th>Uraian</th><th>Masuk</th><th>Keluar</th><th>Sisa</th><th>Paraf</th></tr></thead><tbody>' +
       rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + (c === '' ? '&nbsp;' : esc(c)) + '</td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table></div>';
   }
+  function cardItem(code) {
+    return cardHtml(code, true) + '<div class="op-card-act"><button type="button" class="secondary" data-print="' + code + '">Cetak / PDF</button><button type="button" class="secondary" data-xls="' + code + '">Unduh Excel</button></div>';
+  }
+  function cardXls(code) {
+    if (!window.XLSX) return say('Pustaka Excel belum termuat. Periksa koneksi internet.', true);
+    var it = BY[code];
+    var ws = XLSX.utils.aoa_to_sheet([['Rumah Sakit Setia Mitra'], ['Jl. RS. Fatmawati No. 80-82 Jakarta Selatan'], ['KARTU PERSEDIAAN'], ['NAMA', it.name], ['NO. KODE', it.code], ['STOK AWAL', startOf(code)], [], ['Tgl.', 'Uraian', 'Masuk', 'Keluar', 'Sisa', 'Paraf']].concat(cardRows(code)));
+    ws['!cols'] = [{ wch: 12 }, { wch: 28 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 14 }];
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Kartu Stok');
+    XLSX.writeFile(wb, 'Kartu_Stok_' + it.code + '.xlsx');
+  }
   function viewKartu() {
-    var pane = $('opPane'), locked = db.trx.some(function (t) { return t.code === cardCode; });
-    pane.innerHTML = '<div class="op-grid"><label>Pilih item' + comboHtml('opCard', 'Ketik nama / kode item', BY[cardCode].name) + '</label><label>Stok awal' + (locked ? ' (terkunci)' : '') + '<input type="number" min="0" step="1" id="opAwal" value="' + startOf(cardCode) + '"' + (locked ? ' disabled' : '') + '></label></div>' +
-      '<div class="op-wrap">' + cardHtml() + '</div><button type="button" id="opPrint" class="secondary">Cetak / PDF</button> <button type="button" id="opXls" class="secondary">Unduh Excel</button>';
-    var inp = $('opCard');
-    combo(inp, $('opCardList'), function (c) { cardCode = c; render(); });
-    inp.addEventListener('focus', function () { inp.value = ''; inp.dispatchEvent(new Event('input')); });
-    $('opAwal').onchange = function () { var n = Number(this.value); if (this.value !== '' && Number.isInteger(n) && n >= 0) { db.awal[cardCode] = n; save(); } render(); };
-    $('opPrint').onclick = function () { $('printArea').innerHTML = cardHtml(); window.print(); };
-    $('opXls').onclick = function () {
-      if (!window.XLSX) return say('Pustaka Excel belum termuat. Periksa koneksi internet.', true);
-      var it = BY[cardCode];
-      var ws = XLSX.utils.aoa_to_sheet([['Rumah Sakit Setia Mitra'], ['Jl. RS. Fatmawati No. 80-82 Jakarta Selatan'], ['KARTU PERSEDIAAN'], ['NAMA', it.name], ['NO. KODE', it.code], ['STOK AWAL', startOf(cardCode)], [], ['Tgl.', 'Uraian', 'Masuk', 'Keluar', 'Sisa', 'Paraf']].concat(cardRows()));
-      ws['!cols'] = [{ wch: 12 }, { wch: 28 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 14 }];
-      var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Kartu Stok');
-      XLSX.writeFile(wb, 'Kartu_Stok_' + it.code + '.xlsx');
+    var pane = $('opPane');
+    pane.innerHTML = '<div class="op-grid"><label>Cari kartu<input type="search" id="opCari" placeholder="Ketik nama / kode item" value="' + esc(cardQuery) + '"></label></div>' +
+      '<div class="op-cards">' + ITEMS.map(function (i) { return '<article data-item="' + i[0] + '">' + cardItem(i[0]) + '</article>'; }).join('') + '</div>';
+    var grid = pane.querySelector('.op-cards');
+    function filter() {
+      var words = cardQuery.toLowerCase().split(/\s+/).filter(Boolean);
+      grid.querySelectorAll('[data-item]').forEach(function (el) {
+        var s = (el.dataset.item + ' ' + BY[el.dataset.item].name).toLowerCase();
+        el.hidden = !words.every(function (w) { return s.indexOf(w) >= 0; });
+      });
+    }
+    $('opCari').oninput = function () { cardQuery = this.value; filter(); };
+    filter();
+    grid.onchange = function (e) {
+      var code = e.target.dataset.awal; if (!code) return;
+      var n = Number(e.target.value), had = db.awal[code];
+      var redraw = function () { e.target.closest('[data-item]').innerHTML = cardItem(code); };
+      if (e.target.value === '' || !Number.isInteger(n) || n < 0) { redraw(); return say('Stok awal harus bilangan bulat, minimal 0.', true); }
+      db.awal[code] = n;
+      if (ledger(code).some(function (l) { return l.sisa < 0; })) {
+        if (had === undefined) delete db.awal[code]; else db.awal[code] = had;
+        redraw(); return say('Stok awal ' + BY[code].name + ' terlalu kecil: sisa stok akan menjadi minus.', true);
+      }
+      if (save()) { redraw(); say('Stok awal ' + BY[code].name + ' tersimpan.'); }
+    };
+    grid.onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.print) { $('printArea').innerHTML = cardHtml(b.dataset.print, false); window.print(); }
+      if (b.dataset.xls) cardXls(b.dataset.xls);
     };
   }
 
