@@ -165,20 +165,24 @@
     var done = db.operan[key()], o = done || db.odraft[key()] || (db.odraft[key()] = {}), pane = $('opPane');
     var used = db.trx.filter(function (t) { return t.code === FILM && t.date === cur.date && t.shift === cur.shift; }).reduce(function (s, t) { return s + t.keluar; }, 0);
     var num = function (f, label) { return '<label>' + label + '<input type="number" min="0" step="1" inputmode="numeric" data-o="' + f + '" value="' + esc(o[f]) + '"></label>'; };
-    pane.innerHTML = (done ? '<p class="op-note">Operan sif ini sudah disimpan.</p>' : '') +
+    pane.innerHTML = (done ? '<p class="op-note">Operan sif ini sudah divalidasi oleh <b>' + esc(done.petugas) + '</b>.</p>' : '') +
       '<section class="op-sec" data-sec="1"><h3>1. Petugas</h3><div class="op-grid"><label>Petugas radiografer<select data-o="petugas">' + opts(PETUGAS, o.petugas, '— pilih —') + '</select></label></div></section>' +
       '<section class="op-sec" data-sec="2"><h3>2. Kunjungan, film &amp; jaminan</h3><div class="op-grid">' + num('kunjungan', 'Jumlah kunjungan pasien') + num('film', 'Pemakaian film DI HL (lembar)') + '</div>' +
       (db.valid[key()] ? '<p class="hint">Film DI HL pada stok sif ini: ' + used + ' lembar.</p>' : '') +
       '<h4>Jaminan pasien</h4><div class="op-grid">' + num('bpjs', 'BPJS') + num('umum', 'Umum') + num('asuransi', 'Asuransi') + '</div></section>' +
       '<section class="op-sec" data-sec="3"><h3>3. Isi operan</h3><label>Catatan untuk sif berikutnya<textarea data-o="isi" rows="8" placeholder="Pasien/pemeriksaan tertunda, hasil belum diambil, kondisi alat, pesan untuk sif berikutnya…">' + esc(o.isi) + '</textarea></label></section>' +
       (done ? reportActions(key()) : '') +
-      (done ? (isAdmin() ? '<button type="button" id="opEdit" class="danger">Buka kembali untuk diubah (admin)</button>' : '') : '<button type="button" id="opSave" class="primary-action">Simpan Operan Sif ' + cur.shift + '</button>');
+      (done ? '<button type="button" id="opEdit" class="danger">Batalkan validasi operan</button>' : '<button type="button" id="opSave" class="primary-action">Validasi Operan Sif ' + cur.shift + '</button>');
     pane.querySelectorAll('[data-o]').forEach(function (el) {
       if (done) el.disabled = true;
       el.oninput = el.onchange = function () { if (!done) { o[el.dataset.o] = el.value; save(); } };
     });
     bindReport(pane);
-    if ($('opEdit')) $('opEdit').onclick = function () { db.odraft[key()] = done; delete db.operan[key()]; save(); render(); };
+    if ($('opEdit')) $('opEdit').onclick = function () {
+      if (!confirm('Batalkan validasi operan? Isian akan dibuka kembali untuk diperbaiki.')) return;
+      db.odraft[key()] = done; delete db.operan[key()];
+      if (save()) { render(); say('Validasi operan dibatalkan. Silakan perbaiki isian lalu validasi lagi.'); }
+    };
     if ($('opSave')) $('opSave').onclick = function () {
       var fail = function (n, m) { var sec = pane.querySelector('[data-sec="' + n + '"]'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); say(m, true); };
       if (!o.petugas) return fail(1, 'Pilih petugas radiografer.');
@@ -186,8 +190,9 @@
       if (f.some(function (k) { return o[k] === undefined || o[k] === '' || !Number.isInteger(+o[k]) || +o[k] < 0; })) return fail(2, 'Lengkapi semua angka (isi 0 jika tidak ada).');
       if (+o.bpjs + +o.umum + +o.asuransi !== +o.kunjungan) return fail(2, 'Total jaminan (BPJS + Umum + Asuransi) harus sama dengan jumlah kunjungan.');
       if (!(o.isi || '').trim()) return fail(3, 'Isi operan belum ditulis.');
+      if (!confirm('Validasi operan sif ' + cur.shift + ' tanggal ' + tgl(cur.date) + '?')) return;
       db.operan[key()] = o; delete db.odraft[key()];
-      if (save()) { render(); say('Operan tersimpan.'); }
+      if (save()) { render(); say('Operan tervalidasi.'); }
     };
   }
 
@@ -308,7 +313,7 @@
     $('opPane').innerHTML = (keys.length ? keys.map(function (k) {
       var o = db.operan[k], p = k.split('|');
       return '<article class="op-log"><b>' + tgl(p[0]) + ' · Sif ' + p[1] + ' · ' + esc(o.petugas) + '</b><small>Kunjungan ' + esc(o.kunjungan) + ' · Film DI HL ' + esc(o.film) + ' · BPJS ' + esc(o.bpjs) + ' · Umum ' + esc(o.umum) + ' · Asuransi ' + esc(o.asuransi) + '</small><p>' + esc(o.isi) + '</p>' + reportActions(k) + '</article>';
-    }).join('') : '<p class="empty-state">Belum ada operan tersimpan.</p>') +
+    }).join('') : '<p class="empty-state">Belum ada operan tervalidasi.</p>') +
       '<div class="op-backup"><p class="hint">Data tersimpan di browser perangkat ini saja. Unduh cadangan secara berkala.</p><button type="button" id="opBackup" class="secondary">Unduh cadangan</button>' +
       (isAdmin() ? ' <label>Pulihkan dari cadangan<input type="file" id="opRestore" accept=".json"></label>' : '') + '</div>';
     bindReport($('opPane'));
