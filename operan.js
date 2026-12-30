@@ -96,14 +96,22 @@
       }).join('') + '</div>' +
       '<div class="op-main"><button type="button" data-tab="stok" class="' + (isSO ? 'on' : '') + '">SO Harian</button><button type="button" data-tab="operan" class="' + (isSO ? '' : 'on') + '">Operan</button></div>' +
       '<div class="op-tabs">' + sub.map(function (t) { return '<button type="button" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-      (tab === 'stok' || tab === 'operan' ? '<p class="op-active">Mengisi: <b>Sif ' + cur.shift + ' · ' + tgl(cur.date) + '</b></p>' : '') +
+      (tab === 'stok' || tab === 'operan' ? '<div class="op-grid"><label>Sif yang diisi (' + tgl(cur.date) + ')<select id="opSif">' + opts(SHIFTS, cur.shift) + '</select></label></div>' : '') +
       '<div id="opPane"></div><p id="opMsg" role="status" aria-live="polite"></p>';
     $('opDate').onchange = function () { if (this.value) cur.date = this.value; render(); };
     box.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; render(); }; });
     box.querySelectorAll('[data-go-tab]').forEach(function (b) {
       b.onclick = function () { cur.shift = b.dataset.s; tab = b.dataset.goTab; render(); $('opPane').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     });
+    if ($('opSif')) $('opSif').onchange = function () { pindahSif(this.value); render(); };
     ({ stok: viewStok, operan: viewOperan, kartu: viewKartu, riwayat: viewRiwayat })[tab]();
+  }
+  // Ganti sif dari isian: isian yang belum disimpan ikut pindah bila sif tujuan masih kosong.
+  function pindahSif(shift) {
+    var from = key(); cur.shift = shift; var to = key();
+    var d = db.draft[from], t = db.draft[to], o = db.odraft[from], p = db.odraft[to];
+    if (tab === 'stok' && d && d.items.length && !db.valid[to] && !(t && t.items.length)) { db.draft[to] = d; delete db.draft[from]; save(); }
+    if (tab === 'operan' && o && Object.keys(o).length && !db.operan[to] && !(p && Object.keys(p).length)) { db.odraft[to] = o; delete db.odraft[from]; save(); }
   }
   function say(text, bad) { var m = $('opMsg'); if (m) { m.textContent = text; m.className = bad ? 'bad' : 'good'; } }
 
@@ -173,7 +181,7 @@
     var num = function (f, label) { return '<label>' + label + '<input type="number" min="0" step="1" inputmode="numeric" data-o="' + f + '" value="' + esc(o[f]) + '"></label>'; };
     pane.innerHTML = (done ? '<p class="op-note">Operan sif ini sudah disimpan.</p>' : '') +
       '<div class="op-tabs op-steps">' + ['1. Sif & Petugas', '2. Kunjungan, Film & Jaminan', '3. Isi Operan'].map(function (s, i) { return '<button type="button" data-step="' + (i + 1) + '" class="' + (step === i + 1 ? 'on' : '') + '">' + s + '</button>'; }).join('') + '</div>' +
-      '<div data-pane="1" class="op-grid"><label>Sif<input type="text" value="' + cur.shift + ' · ' + tgl(cur.date) + '" readonly></label><label>Petugas radiografer<select data-o="petugas">' + opts(PETUGAS, o.petugas, '— pilih —') + '</select></label></div>' +
+      '<div data-pane="1" class="op-grid"><label>Petugas radiografer<select data-o="petugas">' + opts(PETUGAS, o.petugas, '— pilih —') + '</select></label></div>' +
       '<div data-pane="2"><div class="op-grid">' + num('kunjungan', 'Jumlah kunjungan pasien') + num('film', 'Pemakaian film DI HL (lembar)') + '</div>' +
       (db.valid[key()] ? '<p class="hint">Film DI HL pada stok sif ini: ' + used + ' lembar.</p>' : '') +
       '<h3>Jaminan pasien</h3><div class="op-grid">' + num('bpjs', 'BPJS') + num('umum', 'Umum') + num('asuransi', 'Asuransi') + '</div></div>' +
@@ -239,14 +247,17 @@
   function viewKartu() {
     var pane = $('opPane');
     pane.innerHTML = '<div class="op-grid"><label>Cari kartu<input type="search" id="opCari" placeholder="Ketik nama / kode item" value="' + esc(cardQuery) + '"></label></div>' +
-      '<div class="op-cards">' + ITEMS.map(function (i) { return '<article data-item="' + i[0] + '">' + cardItem(i[0]) + '</article>'; }).join('') + '</div>';
+      '<p class="hint" id="opKartuInfo"></p><div class="op-cards">' + ITEMS.map(function (i) { return '<article data-item="' + i[0] + '">' + cardItem(i[0]) + '</article>'; }).join('') + '</div>';
     var grid = pane.querySelector('.op-cards');
+    // Tanpa pencarian: hanya item yang sudah diisi di SO harian. Item lain tetap tersimpan dan bisa dicari.
     function filter() {
-      var words = cardQuery.toLowerCase().split(/\s+/).filter(Boolean);
+      var words = cardQuery.toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
       grid.querySelectorAll('[data-item]').forEach(function (el) {
-        var s = (el.dataset.item + ' ' + BY[el.dataset.item].name).toLowerCase();
-        el.hidden = !words.every(function (w) { return s.indexOf(w) >= 0; });
+        var code = el.dataset.item, s = (code + ' ' + BY[code].name).toLowerCase();
+        el.hidden = words.length ? !words.every(function (w) { return s.indexOf(w) >= 0; }) : !db.trx.some(function (t) { return t.code === code; });
+        if (!el.hidden) shown++;
       });
+      $('opKartuInfo').textContent = words.length ? shown + ' kartu ditemukan.' : shown ? shown + ' item sudah diisi harian. Item lain bisa dicari lewat kotak di atas.' : 'Belum ada stok harian yang divalidasi. Item lain bisa dicari lewat kotak di atas.';
     }
     $('opCari').oninput = function () { cardQuery = this.value; filter(); };
     filter();
