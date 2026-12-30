@@ -57,7 +57,7 @@
       found = ITEMS.filter(function (i) { var s = (i[0] + ' ' + i[1]).toLowerCase(); return words.every(function (w) { return s.indexOf(w) >= 0; }); });
       active = Math.max(0, Math.min(active, found.length - 1));
       list.innerHTML = found.length ? found.map(function (i, n) {
-        return '<li role="option" data-code="' + i[0] + '" class="' + (n === active ? 'on' : '') + '"><b>' + esc(i[1]) + '</b><small>' + i[0] + ' · sisa ' + balance(i[0]) + ' ' + esc(i[2]) + '</small></li>';
+        return '<li role="option" data-code="' + i[0] + '" class="' + (n === active ? 'on' : '') + '"><b>' + esc(i[1]) + '</b><small>' + i[0] + ' · ' + esc(i[2]) + '</small></li>';
       }).join('') : '<li class="muted">Item tidak ditemukan.</li>';
       list.hidden = false; input.setAttribute('aria-expanded', 'true');
       var el = list.querySelector('.on'); if (el) el.scrollIntoView({ block: 'nearest' });
@@ -96,22 +96,13 @@
       }).join('') + '</div>' +
       '<div class="op-main"><button type="button" data-tab="stok" class="' + (isSO ? 'on' : '') + '">SO Harian</button><button type="button" data-tab="operan" class="' + (isSO ? '' : 'on') + '">Operan</button></div>' +
       '<div class="op-tabs">' + sub.map(function (t) { return '<button type="button" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-      (tab === 'stok' || tab === 'operan' ? '<div class="op-grid"><label>Sif yang diisi (' + tgl(cur.date) + ')<select id="opSif">' + opts(SHIFTS, cur.shift) + '</select></label></div>' : '') +
       '<div id="opPane"></div><p id="opMsg" role="status" aria-live="polite"></p>';
     $('opDate').onchange = function () { if (this.value) cur.date = this.value; render(); };
     box.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; render(); }; });
     box.querySelectorAll('[data-go-tab]').forEach(function (b) {
       b.onclick = function () { cur.shift = b.dataset.s; tab = b.dataset.goTab; render(); $('opPane').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     });
-    if ($('opSif')) $('opSif').onchange = function () { pindahSif(this.value); render(); };
     ({ stok: viewStok, operan: viewOperan, kartu: viewKartu, riwayat: viewRiwayat })[tab]();
-  }
-  // Ganti sif dari isian: isian yang belum disimpan ikut pindah bila sif tujuan masih kosong.
-  function pindahSif(shift) {
-    var from = key(); cur.shift = shift; var to = key();
-    var d = db.draft[from], t = db.draft[to], o = db.odraft[from], p = db.odraft[to];
-    if (tab === 'stok' && d && d.items.length && !db.valid[to] && !(t && t.items.length)) { db.draft[to] = d; delete db.draft[from]; save(); }
-    if (tab === 'operan' && o && Object.keys(o).length && !db.operan[to] && !(p && Object.keys(p).length)) { db.odraft[to] = o; delete db.odraft[from]; save(); }
   }
   function say(text, bad) { var m = $('opMsg'); if (m) { m.textContent = text; m.className = bad ? 'bad' : 'good'; } }
 
@@ -180,7 +171,7 @@
     var used = db.trx.filter(function (t) { return t.code === FILM && t.date === cur.date && t.shift === cur.shift; }).reduce(function (s, t) { return s + t.keluar; }, 0);
     var num = function (f, label) { return '<label>' + label + '<input type="number" min="0" step="1" inputmode="numeric" data-o="' + f + '" value="' + esc(o[f]) + '"></label>'; };
     pane.innerHTML = (done ? '<p class="op-note">Operan sif ini sudah disimpan.</p>' : '') +
-      '<section class="op-sec" data-sec="1"><h3>1. Sif &amp; petugas</h3><div class="op-grid"><label>Petugas radiografer<select data-o="petugas">' + opts(PETUGAS, o.petugas, '— pilih —') + '</select></label></div></section>' +
+      '<section class="op-sec" data-sec="1"><h3>1. Petugas</h3><div class="op-grid"><label>Petugas radiografer<select data-o="petugas">' + opts(PETUGAS, o.petugas, '— pilih —') + '</select></label></div></section>' +
       '<section class="op-sec" data-sec="2"><h3>2. Kunjungan, film &amp; jaminan</h3><div class="op-grid">' + num('kunjungan', 'Jumlah kunjungan pasien') + num('film', 'Pemakaian film DI HL (lembar)') + '</div>' +
       (db.valid[key()] ? '<p class="hint">Film DI HL pada stok sif ini: ' + used + ' lembar.</p>' : '') +
       '<h4>Jaminan pasien</h4><div class="op-grid">' + num('bpjs', 'BPJS') + num('umum', 'Umum') + num('asuransi', 'Asuransi') + '</div></section>' +
