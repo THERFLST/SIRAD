@@ -45,8 +45,10 @@
       var y = HEAD + n * ROW, px = PAD;
       x.fillStyle = n ? '#ffe8f0' : '#f7a8c4'; x.fillRect(PAD, y, W - 2 * PAD, ROW);
       r.forEach(function (v, i) {
+        var minus = n && i === 4 && v < 0; // sisa minus diberi warna merah
+        if (minus) { x.fillStyle = '#c62828'; x.fillRect(px, y, COLS[i], ROW); }
         x.strokeRect(px + .5, y + .5, COLS[i], ROW);
-        text(v, px + COLS[i] / 2, y + ROW / 2 + 1, 12, !n, 'center', COLS[i] - 8);
+        text(v, px + COLS[i] / 2, y + ROW / 2 + 1, 12, !n || minus, 'center', COLS[i] - 8, minus ? '#fff' : undefined);
         px += COLS[i];
       });
     });
