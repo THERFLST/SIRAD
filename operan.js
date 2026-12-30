@@ -31,7 +31,7 @@
     if (h < 7) d.setDate(d.getDate() - 1);
     return { date: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), shift: shift };
   }
-  var cur = now(), tab = 'stok', step = 1, cardQuery = '';
+  var cur = now(), tab = 'stok', cardQuery = '';
   var key = function () { return cur.date + '|' + cur.shift; };
   var isAdmin = function () { return document.body.dataset.role === 'admin'; };
 
@@ -180,26 +180,21 @@
     var used = db.trx.filter(function (t) { return t.code === FILM && t.date === cur.date && t.shift === cur.shift; }).reduce(function (s, t) { return s + t.keluar; }, 0);
     var num = function (f, label) { return '<label>' + label + '<input type="number" min="0" step="1" inputmode="numeric" data-o="' + f + '" value="' + esc(o[f]) + '"></label>'; };
     pane.innerHTML = (done ? '<p class="op-note">Operan sif ini sudah disimpan.</p>' : '') +
-      '<div class="op-tabs op-steps">' + ['1. Sif & Petugas', '2. Kunjungan, Film & Jaminan', '3. Isi Operan'].map(function (s, i) { return '<button type="button" data-step="' + (i + 1) + '" class="' + (step === i + 1 ? 'on' : '') + '">' + s + '</button>'; }).join('') + '</div>' +
-      '<div data-pane="1" class="op-grid"><label>Petugas radiografer<select data-o="petugas">' + opts(PETUGAS, o.petugas, '— pilih —') + '</select></label></div>' +
-      '<div data-pane="2"><div class="op-grid">' + num('kunjungan', 'Jumlah kunjungan pasien') + num('film', 'Pemakaian film DI HL (lembar)') + '</div>' +
+      '<section class="op-sec" data-sec="1"><h3>1. Sif &amp; petugas</h3><div class="op-grid"><label>Petugas radiografer<select data-o="petugas">' + opts(PETUGAS, o.petugas, '— pilih —') + '</select></label></div></section>' +
+      '<section class="op-sec" data-sec="2"><h3>2. Kunjungan, film &amp; jaminan</h3><div class="op-grid">' + num('kunjungan', 'Jumlah kunjungan pasien') + num('film', 'Pemakaian film DI HL (lembar)') + '</div>' +
       (db.valid[key()] ? '<p class="hint">Film DI HL pada stok sif ini: ' + used + ' lembar.</p>' : '') +
-      '<h3>Jaminan pasien</h3><div class="op-grid">' + num('bpjs', 'BPJS') + num('umum', 'Umum') + num('asuransi', 'Asuransi') + '</div></div>' +
-      '<div data-pane="3"><label>Isi operan<textarea data-o="isi" rows="8" placeholder="Pasien/pemeriksaan tertunda, hasil belum diambil, kondisi alat, pesan untuk sif berikutnya…">' + esc(o.isi) + '</textarea></label></div>' +
+      '<h4>Jaminan pasien</h4><div class="op-grid">' + num('bpjs', 'BPJS') + num('umum', 'Umum') + num('asuransi', 'Asuransi') + '</div></section>' +
+      '<section class="op-sec" data-sec="3"><h3>3. Isi operan</h3><label>Catatan untuk sif berikutnya<textarea data-o="isi" rows="8" placeholder="Pasien/pemeriksaan tertunda, hasil belum diambil, kondisi alat, pesan untuk sif berikutnya…">' + esc(o.isi) + '</textarea></label></section>' +
+      (done ? reportActions(key()) : '') +
       (done ? (isAdmin() ? '<button type="button" id="opEdit" class="danger">Buka kembali untuk diubah (admin)</button>' : '') : '<button type="button" id="opSave" class="primary-action">Simpan Operan Sif ' + cur.shift + '</button>');
-    function showStep() {
-      pane.querySelectorAll('[data-pane]').forEach(function (p) { p.hidden = +p.dataset.pane !== step; });
-      pane.querySelectorAll('[data-step]').forEach(function (b) { b.classList.toggle('on', +b.dataset.step === step); });
-    }
-    pane.querySelectorAll('[data-step]').forEach(function (b) { b.onclick = function () { step = +b.dataset.step; showStep(); }; });
     pane.querySelectorAll('[data-o]').forEach(function (el) {
       if (done) el.disabled = true;
       el.oninput = el.onchange = function () { if (!done) { o[el.dataset.o] = el.value; save(); } };
     });
-    showStep();
+    bindReport(pane);
     if ($('opEdit')) $('opEdit').onclick = function () { db.odraft[key()] = done; delete db.operan[key()]; save(); render(); };
     if ($('opSave')) $('opSave').onclick = function () {
-      var fail = function (s, m) { step = s; showStep(); say(m, true); };
+      var fail = function (n, m) { var sec = pane.querySelector('[data-sec="' + n + '"]'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); say(m, true); };
       if (!o.petugas) return fail(1, 'Pilih petugas radiografer.');
       var f = ['kunjungan', 'film', 'bpjs', 'umum', 'asuransi'];
       if (f.some(function (k) { return o[k] === undefined || o[k] === '' || !Number.isInteger(+o[k]) || +o[k] < 0; })) return fail(2, 'Lengkapi semua angka (isi 0 jika tidak ada).');
@@ -208,6 +203,34 @@
       db.operan[key()] = o; delete db.odraft[key()];
       if (save()) { render(); say('Operan tersimpan.'); }
     };
+  }
+
+  /* ---------- laporan operan ---------- */
+  var JAM = { Pagi: '07.00–14.00', Sore: '14.00–21.00', Malam: '21.00–07.00' };
+  function report(k) {
+    var o = db.operan[k], p = k.split('|'), d = p[0].split('-');
+    var stok = !db.valid[k] ? null : db.trx.filter(function (t) { return t.date === p[0] && t.shift === p[1]; })
+      .map(function (t) { return [BY[t.code].name, t.keluar, t.masuk, BY[t.code].unit]; });
+    return { tanggal: d[2] + '/' + d[1] + '/' + d[0], sif: p[1], jam: JAM[p[1]], petugas: o.petugas, kunjungan: o.kunjungan, film: o.film,
+      bpjs: o.bpjs, umum: o.umum, asuransi: o.asuransi, isi: o.isi, stok: stok, file: 'Operan_' + p[0] + '_' + p[1] };
+  }
+  function reportActions(k) {
+    return '<div class="op-actions" data-report="' + k + '">' + [['print', 'Cetak'], ['pdf', 'Unduh PDF'], ['docx', 'Unduh Word'], ['copy', 'Salin laporan']].map(function (b) {
+      return '<button type="button" class="secondary" data-rpt="' + b[0] + '">' + b[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function bindReport(root) {
+    root.querySelectorAll('[data-rpt]').forEach(function (b) {
+      b.onclick = function () {
+        var X = window.OperanExport, r = report(b.closest('[data-report]').dataset.report), act = b.dataset.rpt;
+        try {
+          if (act === 'print') { $('printArea').innerHTML = X.html(r); window.print(); }
+          if (act === 'pdf') { X.pdf(r); say('PDF laporan operan diunduh.'); }
+          if (act === 'docx') { X.docx(r); say('File Word laporan operan diunduh.'); }
+          if (act === 'copy') X.copyReport(r).then(function () { say('Laporan disalin. Tempel di Word, email, atau WhatsApp.'); }, function () { say('Browser tidak mengizinkan salin. Gunakan Unduh PDF atau Word.', true); });
+        } catch (e) { say(e.message, true); }
+      };
+    });
   }
 
   function cardRows(code) {
@@ -234,7 +257,18 @@
       '</tbody></table></div>';
   }
   function cardItem(code) {
-    return cardHtml(code, true) + '<div class="op-card-act"><button type="button" class="secondary" data-print="' + code + '">Cetak / PDF</button><button type="button" class="secondary" data-xls="' + code + '">Unduh Excel</button></div>';
+    return cardHtml(code, true) + '<div class="op-card-act"><button type="button" class="secondary" data-img="' + code + '">Salin gambar</button><button type="button" class="secondary" data-png="' + code + '">Unduh gambar</button><button type="button" class="secondary" data-print="' + code + '">Cetak / PDF</button><button type="button" class="secondary" data-xls="' + code + '">Unduh Excel</button></div>';
+  }
+  function cardData(code) { return { name: BY[code].name, code: code, awal: startOf(code) + ' ' + BY[code].unit, rows: cardRows(code) }; }
+  function cardImage(codes, copy, filename) {
+    if (!codes.length) return say('Belum ada kartu yang tampil.', true);
+    var X = window.OperanExport, cards = codes.map(cardData);
+    var fail = function () { say('Gambar gagal dibuat. Coba cari item agar kartunya lebih sedikit.', true); };
+    say('Membuat gambar…');
+    if (copy) X.copyImage(cards, filename).then(function (how) {
+      say(how === 'salin' ? cards.length + ' kartu disalin sebagai gambar. Tinggal tempel.' : 'Browser tidak mengizinkan salin gambar, jadi gambarnya diunduh.');
+    }, fail);
+    else X.saveImage(cards, filename).then(function () { say(cards.length + ' kartu diunduh sebagai gambar.'); }, fail);
   }
   function cardXls(code) {
     if (!window.XLSX) return say('Pustaka Excel belum termuat. Periksa koneksi internet.', true);
@@ -247,7 +281,7 @@
   function viewKartu() {
     var pane = $('opPane');
     pane.innerHTML = '<div class="op-grid"><label>Cari kartu<input type="search" id="opCari" placeholder="Ketik nama / kode item" value="' + esc(cardQuery) + '"></label></div>' +
-      '<p class="hint" id="opKartuInfo"></p><div class="op-cards">' + ITEMS.map(function (i) { return '<article data-item="' + i[0] + '">' + cardItem(i[0]) + '</article>'; }).join('') + '</div>';
+      '<p class="hint" id="opKartuInfo"></p><div class="op-actions"><button type="button" class="primary-action" id="opCopyAll">Salin semua kartu</button><button type="button" class="secondary" id="opSaveAll">Unduh semua kartu</button></div><div class="op-cards">' + ITEMS.map(function (i) { return '<article data-item="' + i[0] + '">' + cardItem(i[0]) + '</article>'; }).join('') + '</div>';
     var grid = pane.querySelector('.op-cards');
     // Tanpa pencarian: hanya item yang sudah diisi di SO harian. Item lain tetap tersimpan dan bisa dicari.
     function filter() {
@@ -259,6 +293,9 @@
       });
       $('opKartuInfo').textContent = words.length ? shown + ' kartu ditemukan.' : shown ? shown + ' item sudah diisi harian. Item lain bisa dicari lewat kotak di atas.' : 'Belum ada stok harian yang divalidasi. Item lain bisa dicari lewat kotak di atas.';
     }
+    var visible = function () { return Array.prototype.map.call(grid.querySelectorAll('[data-item]:not([hidden])'), function (el) { return el.dataset.item; }); };
+    $('opCopyAll').onclick = function () { cardImage(visible(), true, 'Semua_Kartu_Stok_' + now().date + '.png'); };
+    $('opSaveAll').onclick = function () { cardImage(visible(), false, 'Semua_Kartu_Stok_' + now().date + '.png'); };
     $('opCari').oninput = function () { cardQuery = this.value; filter(); };
     filter();
     grid.onchange = function (e) {
@@ -276,6 +313,8 @@
     grid.onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
       if (b.dataset.print) { $('printArea').innerHTML = cardHtml(b.dataset.print, false); window.print(); }
+      if (b.dataset.img) cardImage([b.dataset.img], true, 'Kartu_Stok_' + b.dataset.img + '.png');
+      if (b.dataset.png) cardImage([b.dataset.png], false, 'Kartu_Stok_' + b.dataset.png + '.png');
       if (b.dataset.xls) cardXls(b.dataset.xls);
     };
   }
@@ -286,10 +325,11 @@
     }).slice(0, 60);
     $('opPane').innerHTML = (keys.length ? keys.map(function (k) {
       var o = db.operan[k], p = k.split('|');
-      return '<article class="op-log"><b>' + tgl(p[0]) + ' · Sif ' + p[1] + ' · ' + esc(o.petugas) + '</b><small>Kunjungan ' + esc(o.kunjungan) + ' · Film DI HL ' + esc(o.film) + ' · BPJS ' + esc(o.bpjs) + ' · Umum ' + esc(o.umum) + ' · Asuransi ' + esc(o.asuransi) + '</small><p>' + esc(o.isi) + '</p></article>';
+      return '<article class="op-log"><b>' + tgl(p[0]) + ' · Sif ' + p[1] + ' · ' + esc(o.petugas) + '</b><small>Kunjungan ' + esc(o.kunjungan) + ' · Film DI HL ' + esc(o.film) + ' · BPJS ' + esc(o.bpjs) + ' · Umum ' + esc(o.umum) + ' · Asuransi ' + esc(o.asuransi) + '</small><p>' + esc(o.isi) + '</p>' + reportActions(k) + '</article>';
     }).join('') : '<p class="empty-state">Belum ada operan tersimpan.</p>') +
       '<div class="op-backup"><p class="hint">Data tersimpan di browser perangkat ini saja. Unduh cadangan secara berkala.</p><button type="button" id="opBackup" class="secondary">Unduh cadangan</button>' +
       (isAdmin() ? ' <label>Pulihkan dari cadangan<input type="file" id="opRestore" accept=".json"></label>' : '') + '</div>';
+    bindReport($('opPane'));
     $('opBackup').onclick = function () {
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' }));
       a.download = 'cadangan_stok_operan_' + now().date + '.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);

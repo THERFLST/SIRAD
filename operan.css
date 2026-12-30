@@ -62,3 +62,7 @@
 .op-card-act{display:flex;gap:8px;margin-top:8px}
 #opMsg:not(:empty){position:sticky;bottom:8px;z-index:30;padding:8px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
 @media (max-width:760px){.op-cards{grid-template-columns:minmax(0,1fr)}}
+/* Operan satu halaman dan tombol ekspor */
+.op-sec{border:1px solid var(--border);border-radius:12px;padding:4px 14px;margin:12px 0;scroll-margin-top:80px}
+.op-sec h4{margin:12px 0 0}
+.op-actions,.op-card-act{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
