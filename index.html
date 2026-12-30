@@ -15,19 +15,21 @@
   <link rel="stylesheet" href="./service-import.css?v=v3">
   <link rel="stylesheet" href="./ui.css?v=v27">
   <link rel="stylesheet" href="./theme.css?v=v13">
+  <link rel="stylesheet" href="./operan.css?v=v1">
   <script>try{var t=localStorage.getItem("rekap-radiologi-theme");document.documentElement.setAttribute("data-theme",t==="dark"||t==="light"?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))}catch(e){}</script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
   <script src="./app.js?v=v6" defer></script>
-  <script src="./modules.js?v=v6" defer></script>
-  <script src="./auth.js?v=v3" defer></script>
+  <script src="./modules.js?v=v7" defer></script>
+  <script src="./auth.js?v=v4" defer></script>
   <script src="./master.js?v=v1" defer></script>
   <script src="./service-import.js?v=v14" defer></script>
   <script>window.RM_AI_OCR_ENDPOINT = window.RM_AI_OCR_ENDPOINT || "";</script>
-  <script src="./ui.js?v=v6" defer></script>
+  <script src="./ui.js?v=v7" defer></script>
   <script src="./reminder.js?v=v34" defer></script>
+  <script src="./operan.js?v=v1" defer></script>
 </head>
 <body class="app-locked">
   <section id="loginScreen" class="login-screen" aria-labelledby="loginTitle" hidden>
@@ -54,6 +56,7 @@
           <button type="button" data-module="usg">Rekap USG</button>
           <button type="button" data-module="waktu">Laporan Waktu Pelayanan</button>
           <button type="button" data-module="reminder">Reminder USG</button>
+          <button type="button" data-module="operan">Stok/CIU Harian &amp; Operan Sif</button>
           <button type="button" data-module="master">Master Pemeriksaan</button>
         </nav>
       </div>
@@ -75,6 +78,7 @@
         <button type="button" class="dash-card" data-go="usg"><b>Rekap USG</b><small>Input dan rekap pemeriksaan USG</small></button>
         <button type="button" class="dash-card" data-go="waktu"><b>Laporan Waktu Pelayanan</b><small>Laporan waktu tunggu pelayanan</small></button>
         <button type="button" class="dash-card" data-go="reminder"><b>Reminder USG</b><small>Pengingat WA H-1 untuk pasien USG</small></button>
+        <button type="button" class="dash-card" data-go="operan"><b>Stok/CIU Harian &amp; Operan Sif</b><small>Stok per sif, kartu stok, dan operan</small></button>
         <button type="button" class="dash-card" data-go="master"><b>Master Pemeriksaan</b><small>Kelola daftar jenis pemeriksaan</small></button>
       </div>
     </section>
@@ -129,6 +133,10 @@
     <section id="v-reminder" class="view panel module-view" hidden>
       <div class="section-title"><div><p class="eyebrow">Reminder USG</p><h2>Reminder Pemeriksaan USG</h2><p class="muted">Pilih petugas dan tanggal pemeriksaan, lalu isi data setiap pasien. Tombol Kirim WA pada tiap baris menyimpan data dan membuka WhatsApp; isian tetap ada sampai dihapus manual. WhatsApp hanya bisa dikirim jika tanggal pemeriksaan adalah besok (H-1).</p></div></div>
       <div id="reminderApp"></div>
+    </section>
+    <section id="v-operan" class="view panel module-view" hidden>
+      <div class="section-title"><div><p class="eyebrow">Stok &amp; Operan</p><h2>Stok/CIU Harian &amp; Operan Sif</h2><p class="muted">Wajib diisi setiap akhir sif (pagi, sore, malam): validasi stok lalu simpan operan.</p></div></div>
+      <div id="operanApp"></div>
     </section>
     <section id="v-master" class="view panel module-view" hidden>
       <div class="section-title"><div><p class="eyebrow">Pengaturan</p><h2>Master Pemeriksaan</h2><p class="muted">Tambahkan jenis pemeriksaan untuk rekap konvensional atau USG. Perubahan berlaku untuk data baru dan laporan pada browser ini.</p></div></div>

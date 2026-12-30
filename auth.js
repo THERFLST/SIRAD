@@ -5,7 +5,7 @@
   // Credentials are visible to anyone who can inspect this public site's source.
   const ACCOUNTS = {
     admin: { password: 'admin123', role: 'admin', label: 'Admin', modules: null },
-    radiologi: { password: 'petugas123', role: 'petugas', label: 'Petugas', modules: ['reminder'] }
+    radiologi: { password: 'Rssm25@%', role: 'petugas', label: 'Petugas', modules: ['reminder', 'operan'] }
   };
   const SESSION_KEY = 'radiologi-auth-session';
   const ROLE_KEY = 'radiologi-auth-role';
