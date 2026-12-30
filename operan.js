@@ -120,10 +120,6 @@
         var mine = function (t) { return t.date === cur.date && t.shift === cur.shift; };
         var nextDraft = { petugas: v.petugas, items: db.trx.filter(mine).map(function (t) { return { code: t.code, keluar: t.keluar, masuk: t.masuk }; }) };
         var rest = db.trx.filter(function (t) { return !mine(t); });
-        var minus = nextDraft.items.some(function (x) {
-          var old = db.trx; db.trx = rest; var bad = ledger(x.code).some(function (r) { return r.sisa < 0; }); db.trx = old; return bad;
-        });
-        if (minus) return say('Tidak bisa dibatalkan: stok masuk sif ini sudah dipakai di sif berikutnya.', true);
         db.trx = rest; db.draft[key()] = nextDraft; delete db.valid[key()];
         if (save()) { render(); say('Validasi dibatalkan. Silakan perbaiki isian lalu validasi lagi.'); }
       };
@@ -157,7 +153,6 @@
         var r = x.items[i];
         if (![r.keluar, r.masuk].every(function (q) { return Number.isInteger(q) && q >= 0; }) || !(r.keluar + r.masuk)) return say('Isi jumlah (bilangan bulat) untuk ' + BY[r.code].name + '.', true);
         var t = { code: r.code, date: cur.date, shift: cur.shift, keluar: r.keluar, masuk: r.masuk, petugas: x.petugas, ts: ts + i };
-        if (ledger(r.code, [t]).some(function (l) { return l.sisa < 0; })) return say('Stok ' + BY[r.code].name + ' tidak cukup (sisa ' + balance(r.code) + '). Isi kolom Masuk bila ada permintaan barang.', true);
         add.push(t);
       }
       if (!confirm('Validasi stok sif ' + cur.shift + ' tanggal ' + tgl(cur.date) + '? Data masuk ke Kartu Stok.')) return;
@@ -291,14 +286,10 @@
     filter();
     grid.onchange = function (e) {
       var code = e.target.dataset.awal; if (!code) return;
-      var n = Number(e.target.value), had = db.awal[code];
+      var n = Number(e.target.value);
       var redraw = function () { e.target.closest('[data-item]').innerHTML = cardItem(code); };
       if (e.target.value === '' || !Number.isInteger(n) || n < 0) { redraw(); return say('Stok awal harus bilangan bulat, minimal 0.', true); }
       db.awal[code] = n;
-      if (ledger(code).some(function (l) { return l.sisa < 0; })) {
-        if (had === undefined) delete db.awal[code]; else db.awal[code] = had;
-        redraw(); return say('Stok awal ' + BY[code].name + ' terlalu kecil: sisa stok akan menjadi minus.', true);
-      }
       if (save()) { redraw(); say('Stok awal ' + BY[code].name + ' tersimpan.'); }
     };
     grid.onclick = function (e) {
