@@ -25,8 +25,32 @@
 .op-note,.op-log{padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin:8px 0}
 .op-log small{display:block;color:var(--muted)}
 .op-log p{white-space:pre-wrap;margin:6px 0 0}
-.op-card h3{text-align:center}
 #opMsg.bad{color:var(--danger,#b42318);font-weight:700}
 #opMsg.good{color:var(--ok,#15803d);font-weight:700}
 .op-backup{margin-top:18px}
-@media print{#printArea .op-card{color:#000;background:#fff}#printArea .op-card table{width:100%;border-collapse:collapse}#printArea .op-card th,#printArea .op-card td{border:1px solid #000;padding:4px 6px;text-align:center}}
+/* Dashboard status sif */
+.op-dashhead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-top:14px}
+.op-dashhead h3,.op-dashhead p{margin:0}
+.op-dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:12px 0 20px}
+.op-shift{border:1px solid var(--border);border-top:5px solid #d97706;border-radius:14px;padding:12px;background:var(--surface2)}
+.op-shift.full{border-top-color:var(--ok,#15803d)}
+.op-shift.sel{outline:2px solid var(--accent)}
+.op-shift header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.op-shift>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#operanApp .op-stat{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:80px;padding:9px 6px;border:1.5px solid #f0b35a;border-radius:11px;background:#fff4e2;color:#7a4300;cursor:pointer}
+#operanApp .op-stat.done{border-color:#6cc58c;background:#e4f6ea;color:#11602f}
+.op-stat b{font-size:17px}
+.op-main{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+#operanApp .op-main button{min-height:48px;border:1.5px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-size:16px;font-weight:700;cursor:pointer}
+#operanApp .op-main button.on{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.op-active{margin:8px 0}
+/* Kartu stok merah muda */
+.op-card{max-width:720px;margin:0 auto;padding:18px;border:2px solid #c2497a;border-radius:16px;background:#ffd9e6;color:#3d0f22;box-shadow:0 10px 26px rgba(194,73,122,.28);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.op-card-top{display:flex;flex-direction:column}
+.op-card h3{text-align:center;letter-spacing:.14em;margin:12px 0;color:#8c1d4b}
+.op-card-info div{display:flex;gap:8px;border-bottom:1px dotted #c2497a;padding:4px 0}
+.op-card-info span{width:100px;flex:none}
+.op-card table{width:100%;border-collapse:collapse;margin-top:12px;background:#ffe8f0;color:#3d0f22}
+#operanApp .op-card th,#operanApp .op-card td,.op-card th,.op-card td{border:1px solid #c2497a;padding:5px 7px;text-align:center}
+.op-card th{background:#f7a8c4}
+@media print{#printArea .op-card{max-width:none;box-shadow:none}}

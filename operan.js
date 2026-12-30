@@ -83,18 +83,26 @@
   /* ---------- tampilan ---------- */
   function render() {
     var box = $('operanApp'); if (!box) return;
-    var head = '<div class="op-bar"><label>Tanggal sif<input type="date" id="opDate" value="' + cur.date + '"></label><label>Sif<select id="opShift">' + opts(SHIFTS, cur.shift) + '</select></label>' +
-      '<div class="op-status">' + SHIFTS.map(function (s) {
+    var isSO = tab === 'stok' || tab === 'kartu';
+    var sub = isSO ? [['stok', 'Isi SO'], ['kartu', 'Kartu Stok']] : [['operan', 'Isi Operan'], ['riwayat', 'Riwayat']];
+    var today = cur.date === now().date;
+    box.innerHTML = '<div class="op-dashhead"><div><h3>Status sif ' + (today ? 'hari ini' : tgl(cur.date)) + '</h3><p class="hint">Ketuk SO atau Operan untuk mengisi.</p></div><label>Tanggal<input type="date" id="opDate" value="' + cur.date + '"></label></div>' +
+      '<div class="op-dash">' + SHIFTS.map(function (s, i) {
         var k = cur.date + '|' + s, a = db.valid[k], b = db.operan[k];
-        return '<span class="' + (a && b ? 'ok' : '') + '"><b>' + s + '</b>Stok ' + (a ? '✓' : '✗') + ' · Operan ' + (b ? '✓' : '✗') + '</span>';
-      }).join('') + '</div></div>' +
-      '<div class="op-tabs">' + [['stok', 'Stok/CIU Harian'], ['operan', 'Operan Sif'], ['kartu', 'Kartu Stok'], ['riwayat', 'Riwayat']].map(function (t) {
-        return '<button type="button" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
-      }).join('') + '</div><div id="opPane"></div><p id="opMsg" role="status" aria-live="polite"></p>';
-    box.innerHTML = head;
+        var btn = function (t, label, x) {
+          return '<button type="button" class="op-stat' + (x ? ' done' : '') + '" data-s="' + s + '" data-go-tab="' + t + '"><span>' + label + '</span><b>' + (x ? '✓ Sudah' : 'Belum') + '</b><small>' + (x ? esc(x.petugas) : '&nbsp;') + '</small></button>';
+        };
+        return '<article class="op-shift' + (a && b ? ' full' : '') + (s === cur.shift ? ' sel' : '') + '"><header><b>Sif ' + s + '</b><small>' + ['07.00–14.00', '14.00–21.00', '21.00–07.00'][i] + '</small></header><div>' + btn('stok', 'SO', a) + btn('operan', 'Operan', b) + '</div></article>';
+      }).join('') + '</div>' +
+      '<div class="op-main"><button type="button" data-tab="stok" class="' + (isSO ? 'on' : '') + '">SO Harian</button><button type="button" data-tab="operan" class="' + (isSO ? '' : 'on') + '">Operan</button></div>' +
+      '<div class="op-tabs">' + sub.map(function (t) { return '<button type="button" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      (tab === 'stok' || tab === 'operan' ? '<p class="op-active">Mengisi: <b>Sif ' + cur.shift + ' · ' + tgl(cur.date) + '</b></p>' : '') +
+      '<div id="opPane"></div><p id="opMsg" role="status" aria-live="polite"></p>';
     $('opDate').onchange = function () { if (this.value) cur.date = this.value; render(); };
-    $('opShift').onchange = function () { cur.shift = this.value; render(); };
     box.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; render(); }; });
+    box.querySelectorAll('[data-go-tab]').forEach(function (b) {
+      b.onclick = function () { cur.shift = b.dataset.s; tab = b.dataset.goTab; render(); $('opPane').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    });
     ({ stok: viewStok, operan: viewOperan, kartu: viewKartu, riwayat: viewRiwayat })[tab]();
   }
   function say(text, bad) { var m = $('opMsg'); if (m) { m.textContent = text; m.className = bad ? 'bad' : 'good'; } }
@@ -122,14 +130,14 @@
       return;
     }
     pane.innerHTML = '<div class="op-grid"><label>Petugas<select id="opPet">' + opts(PETUGAS, d.petugas, '— pilih —') + '</select></label><label>Cari nama item' + comboHtml('opItem', 'Ketik nama / kode item, lalu pilih') + '</label></div>' +
-      '<div class="op-wrap"><table><thead><tr><th>Nama item</th><th>Sisa saat ini</th><th>Jumlah dipakai</th><th>Masuk (permintaan)</th><th></th></tr></thead><tbody>' +
+      '<div class="op-wrap"><table><thead><tr><th>Nama item</th><th>Jumlah dipakai</th><th>Masuk (permintaan)</th><th></th></tr></thead><tbody>' +
       (d.items.length ? d.items.map(function (x, n) {
         var it = BY[x.code];
-        return '<tr><td>' + esc(it.name) + '<small>' + x.code + ' · ' + esc(it.unit) + '</small></td><td>' + balance(x.code) + '</td>' +
+        return '<tr><td>' + esc(it.name) + '<small>' + x.code + ' · ' + esc(it.unit) + '</small></td>' +
           ['keluar', 'masuk'].map(function (f) { return '<td><input type="number" min="0" step="1" inputmode="numeric" data-n="' + n + '" data-f="' + f + '" value="' + (x[f] || '') + '" aria-label="' + (f === 'keluar' ? 'Jumlah dipakai ' : 'Jumlah masuk ') + esc(it.name) + '"></td>'; }).join('') +
           '<td><button type="button" class="op-x" data-del="' + n + '" aria-label="Hapus baris">×</button></td></tr>';
-      }).join('') : '<tr><td colspan="5" class="muted">Belum ada item. Cari item di atas.</td></tr>') +
-      '</tbody></table></div><label class="op-check"><input type="checkbox" id="opNone"> Tidak ada pemakaian / barang masuk pada sif ini</label><button type="button" id="opValid" class="primary-action">Validasi Stok Sif ' + cur.shift + '</button>';
+      }).join('') : '<tr><td colspan="4" class="muted">Belum ada item. Cari item di atas.</td></tr>') +
+      '</tbody></table></div><label class="op-check"><input type="checkbox" id="opNone"> Tidak ada pemakaian / barang masuk pada sif ini</label><button type="button" id="opValid" class="primary-action">Validasi SO Sif ' + cur.shift + '</button>';
     $('opPet').onchange = function () { d.petugas = this.value; save(); };
     combo($('opItem'), $('opItemList'), function (code) {
       var n = d.items.map(function (x) { return x.code; }).indexOf(code);
@@ -204,10 +212,12 @@
   }
   function cardHtml() {
     var it = BY[cardCode], rows = cardRows();
-    return '<div class="op-card"><b>Rumah Sakit Setia Mitra</b><br>Jl. RS. Fatmawati No. 80-82 Jakarta Selatan<br>(T) 021-765 6000 (F) 021-765 6875<h3>KARTU PERSEDIAAN</h3>' +
-      '<p>NAMA : ' + esc(it.name) + '<br>NO. KODE : ' + it.code + '<br>STOK AWAL : ' + startOf(cardCode) + ' ' + esc(it.unit) + '</p>' +
+    while (rows.length < 12) rows.push(['', '', '', '', '', '']);
+    var field = function (l, v) { return '<div><span>' + l + '</span><b>' + esc(v) + '</b></div>'; };
+    return '<div class="op-card"><div class="op-card-top"><b>Rumah Sakit Setia Mitra</b><small>Jl. RS. Fatmawati No. 80-82 Jakarta Selatan<br>(T) 021-765 6000 (F) 021-765 6875</small></div><h3>KARTU PERSEDIAAN</h3>' +
+      '<div class="op-card-info">' + field('NAMA', it.name) + field('NO. KODE', it.code) + field('STOK AWAL', startOf(cardCode) + ' ' + it.unit) + '</div>' +
       '<table><thead><tr><th>Tgl.</th><th>Uraian</th><th>Masuk</th><th>Keluar</th><th>Sisa</th><th>Paraf</th></tr></thead><tbody>' +
-      (rows.length ? rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + (c === '' ? '&nbsp;' : esc(c)) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="6">Belum ada transaksi.</td></tr>') +
+      rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + (c === '' ? '&nbsp;' : esc(c)) + '</td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table></div>';
   }
   function viewKartu() {
