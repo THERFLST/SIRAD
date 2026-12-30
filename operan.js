@@ -206,7 +206,7 @@
       bpjs: o.bpjs, umum: o.umum, asuransi: o.asuransi, isi: o.isi, stok: stok, file: 'Operan_' + p[0] + '_' + p[1] };
   }
   function reportActions(k) {
-    return '<div class="op-actions" data-report="' + k + '">' + [['print', 'Cetak'], ['pdf', 'Unduh PDF'], ['docx', 'Unduh Word'], ['copy', 'Salin laporan']].map(function (b) {
+    return '<div class="op-actions" data-report="' + k + '">' + [['print', 'Cetak'], ['pdf', 'Unduh PDF'], ['docx', 'Unduh Word'], ['copy', 'Salin laporan'], ['img', 'Salin gambar']].map(function (b) {
       return '<button type="button" class="secondary" data-rpt="' + b[0] + '">' + b[1] + '</button>';
     }).join('') + '</div>';
   }
@@ -218,6 +218,10 @@
           if (act === 'print') { $('printArea').innerHTML = X.html(r); window.print(); }
           if (act === 'pdf') { X.pdf(r); say('PDF laporan operan diunduh.'); }
           if (act === 'docx') { X.docx(r); say('File Word laporan operan diunduh.'); }
+          if (act === 'img') {
+            say('Membuat gambar…');
+            X.copyReportImage(r).then(function (how) { say(how === 'salin' ? 'Gambar laporan disalin. Tinggal tempel di WhatsApp.' : 'Browser tidak mengizinkan salin gambar, jadi gambarnya diunduh.'); }, function () { say('Gambar gagal dibuat.', true); });
+          }
           if (act === 'copy') X.copyReport(r).then(function () { say('Laporan disalin. Tempel di Word, email, atau WhatsApp.'); }, function () { say('Browser tidak mengizinkan salin. Gunakan Unduh PDF atau Word.', true); });
         } catch (e) { say(e.message, true); }
       };

@@ -75,9 +75,113 @@
     placed.forEach(function (p) { x.save(); x.translate(p.x + gap, p.y + gap); drawCard(x, p.c); x.restore(); });
     return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(new Error('Gambar gagal dibuat')); }, 'image/png'); });
   }
+  /* ---------- laporan operan sebagai gambar ---------- */
+  function reportBlob(r) {
+    var W = 720, P = 32, IN = W - 2 * P;
+    var cv = document.createElement('canvas'), x = cv.getContext('2d');
+    var font = function (size, bold) { x.font = (bold ? 'bold ' : '') + size + 'px Arial, sans-serif'; };
+    // Pecah teks supaya muat selebar max; baris baru dari petugas dipertahankan.
+    function wrap(s, max, size, bold) {
+      font(size, bold);
+      var out = [];
+      String(s == null ? '' : s).split(/\r?\n/).forEach(function (p) {
+        var line = '';
+        p.split(/\s+/).filter(Boolean).forEach(function (w) {
+          var t = line ? line + ' ' + w : w;
+          if (x.measureText(t).width <= max) { line = t; return; }
+          if (line) out.push(line);
+          line = '';
+          Array.from(w).forEach(function (ch) {
+            if (x.measureText(line + ch).width > max) { out.push(line); line = ''; }
+            line += ch;
+          });
+        });
+        out.push(line);
+      });
+      return out;
+    }
+    var isi = wrap(r.isi, IN - 36, 17);
+    var stok = (r.stok || []).map(function (s) { return { name: wrap(s[0], IN - 260, 15), pakai: s[1], masuk: s[2], unit: s[3] }; });
+    var isiH = isi.length * 26 + 30;
+    var stokH = !r.stok || !stok.length ? 44 : 34 + stok.reduce(function (n, s) { return n + s.name.length * 20 + 16; }, 0);
+    var H = 156 + 100 + 136 + 44 + isiH + 62 + stokH + 64;
+    var scale = Math.min(2, Math.sqrt(16000000 / (W * H)), 16000 / H);
+    cv.width = Math.floor(W * scale); cv.height = Math.floor(H * scale);
+    x.scale(scale, scale);
+    x.textBaseline = 'middle';
+    function text(s, px, py, size, color, bold, align, max) {
+      font(size, bold); x.fillStyle = color; x.textAlign = align || 'left';
+      x.fillText(String(s), px, py, max);
+    }
+    function box(px, py, w, h, color, rad) {
+      var q = Math.min(rad, w / 2, h / 2);
+      x.beginPath(); x.moveTo(px + q, py);
+      x.arcTo(px + w, py, px + w, py + h, q); x.arcTo(px + w, py + h, px, py + h, q);
+      x.arcTo(px, py + h, px, py, q); x.arcTo(px, py, px + w, py, q);
+      x.closePath(); x.fillStyle = color; x.fill();
+    }
+    function title(s, py) { box(P, py - 9, 5, 18, '#0f766e', 2); text(s, P + 14, py, 16, '#134e4a', true); }
+
+    x.fillStyle = '#f4f8f8'; x.fillRect(0, 0, W, H);
+    var g = x.createLinearGradient(0, 0, W, 156); g.addColorStop(0, '#115e59'); g.addColorStop(1, '#0d9488');
+    x.fillStyle = g; x.fillRect(0, 0, W, 156);
+    text(HOSPITAL, P, 34, 15, '#ccfbf1', true);
+    text('Laporan Operan Sif ' + r.sif, P, 76, 32, '#ffffff', true, 'left', IN);
+    text('Instalasi Radiologi  •  ' + r.tanggal + '  •  ' + r.jam, P, 118, 16, '#ccfbf1', false, 'left', IN);
+
+    var y = 172;
+    box(P, y, IN, 68, '#ffffff', 14);
+    box(P + 14, y + 12, 44, 44, '#ccfbf1', 22);
+    text(String(r.petugas || '?').charAt(0).toUpperCase(), P + 36, y + 35, 20, '#115e59', true, 'center');
+    text('Petugas radiografer', P + 74, y + 23, 13, '#64748b');
+    text(r.petugas, P + 74, y + 46, 19, '#0f172a', true, 'left', IN - 90);
+    y += 84;
+
+    var tile = function (px, py, w, label, v, bg, fg) {
+      box(px, py, w, 60, bg, 14);
+      text(v, px + w / 2, py + 23, 24, fg, true, 'center', w - 12);
+      text(label, px + w / 2, py + 46, 12, '#475569', false, 'center', w - 12);
+    };
+    var half = (IN - 10) / 2, third = (IN - 20) / 3;
+    tile(P, y, half, 'Kunjungan pasien', r.kunjungan, '#e0f2fe', '#075985');
+    tile(P + half + 10, y, half, 'Film DI HL (lembar)', r.film, '#ede9fe', '#5b21b6');
+    y += 70;
+    [['BPJS', r.bpjs], ['Umum', r.umum], ['Asuransi', r.asuransi]].forEach(function (a, i) {
+      tile(P + i * (third + 10), y, third, 'Jaminan ' + a[0], a[1], '#ffffff', '#115e59');
+    });
+    y += 66 + 24;
+
+    title('Isi operan', y); y += 20;
+    box(P, y, IN, isiH, '#ffffff', 14);
+    isi.forEach(function (l, i) { text(l, P + 18, y + 28 + i * 26, 17, '#1e293b'); });
+    y += isiH + 32;
+
+    title('Stok sif ini', y); y += 20;
+    box(P, y, IN, stokH, '#ffffff', 14);
+    if (!stok.length) text(r.stok ? 'Tidak ada pemakaian / barang masuk.' : 'Stok sif ini belum divalidasi.', P + 18, y + 22, 15, '#64748b');
+    else {
+      var c1 = P + IN - 190, c2 = P + IN - 112, c3 = P + IN - 44;
+      text('Nama item', P + 18, y + 20, 13, '#64748b', true);
+      text('Dipakai', c1, y + 20, 13, '#64748b', true, 'center');
+      text('Masuk', c2, y + 20, 13, '#64748b', true, 'center');
+      text('Satuan', c3, y + 20, 13, '#64748b', true, 'center');
+      var ry = y + 34;
+      stok.forEach(function (s) {
+        var h = s.name.length * 20 + 16;
+        x.fillStyle = '#e2e8f0'; x.fillRect(P + 14, ry, IN - 28, 1);
+        s.name.forEach(function (l, i) { text(l, P + 18, ry + 18 + i * 20, 15, '#0f172a'); });
+        text(s.pakai, c1, ry + h / 2, 16, '#0f172a', true, 'center');
+        text(s.masuk, c2, ry + h / 2, 16, '#0f172a', true, 'center');
+        text(s.unit, c3, ry + h / 2, 13, '#64748b', false, 'center', 70);
+        ry += h;
+      });
+    }
+    text('Rekap statistik radiologi', W / 2, H - 28, 12, '#94a3b8', false, 'center');
+    return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(new Error('Gambar gagal dibuat')); }, 'image/png'); });
+  }
+
   // Mengembalikan 'salin' atau 'unduh' (jika browser tidak mengizinkan salin gambar).
-  function copyImage(cards, filename) {
-    var blob = cardsBlob(cards);
+  function copyBlob(blob, filename) {
     var fallback = function () { return blob.then(function (b) { download(b, filename); return 'unduh'; }); };
     if (!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) return fallback();
     try {
@@ -85,6 +189,8 @@
       return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(function () { return 'salin'; }, fallback);
     } catch (e) { return fallback(); }
   }
+  function copyImage(cards, filename) { return copyBlob(cardsBlob(cards), filename); }
+  function copyReportImage(r) { return copyBlob(reportBlob(r), r.file + '.png'); }
   function saveImage(cards, filename) { return cardsBlob(cards).then(function (b) { download(b, filename); }); }
 
   /* ---------- laporan operan ---------- */
@@ -232,7 +338,7 @@
   }
 
   window.OperanExport = {
-    copyImage: copyImage, saveImage: saveImage, html: html, copyReport: copyReport, pdf: pdf,
+    copyImage: copyImage, copyReportImage: copyReportImage, saveImage: saveImage, html: html, copyReport: copyReport, pdf: pdf,
     docx: function (r) { download(docxBlob(r), r.file + '.docx'); }
   };
 })();
