@@ -187,10 +187,11 @@
       var fail = function (n, m) { var sec = pane.querySelector('[data-sec="' + n + '"]'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); say(m, true); };
       if (!o.petugas) return fail(1, 'Pilih petugas radiografer.');
       var f = ['kunjungan', 'film', 'bpjs', 'umum', 'asuransi'];
-      if (f.some(function (k) { return o[k] === undefined || o[k] === '' || !Number.isInteger(+o[k]) || +o[k] < 0; })) return fail(2, 'Lengkapi semua angka (isi 0 jika tidak ada).');
-      if (+o.bpjs + +o.umum + +o.asuransi !== +o.kunjungan) return fail(2, 'Total jaminan (BPJS + Umum + Asuransi) harus sama dengan jumlah kunjungan.');
+      if (f.some(function (k) { var v = +(o[k] || 0); return !Number.isInteger(v) || v < 0; })) return fail(2, 'Angka harus bilangan bulat. Kosongkan jika tidak ada.');
+      if (+(o.bpjs || 0) + +(o.umum || 0) + +(o.asuransi || 0) !== +(o.kunjungan || 0)) return fail(2, 'Total jaminan (BPJS + Umum + Asuransi) harus sama dengan jumlah kunjungan.');
       if (!(o.isi || '').trim()) return fail(3, 'Isi operan belum ditulis.');
       if (!confirm('Validasi operan sif ' + cur.shift + ' tanggal ' + tgl(cur.date) + '?')) return;
+      f.forEach(function (k) { o[k] = isi(o[k]); });
       db.operan[key()] = o; delete db.odraft[key()];
       if (save()) { render(); say('Operan tervalidasi.'); }
     };
@@ -198,15 +199,17 @@
 
   /* ---------- laporan operan ---------- */
   var JAM = { Pagi: '07.00–14.00', Sore: '14.00–21.00', Malam: '21.00–07.00' };
+  // Angka kosong atau 0 tidak ditampilkan di laporan.
+  function isi(v) { return +v ? v : ''; }
   function report(k) {
     var o = db.operan[k], p = k.split('|'), d = p[0].split('-');
     var stok = !db.valid[k] ? null : db.trx.filter(function (t) { return t.date === p[0] && t.shift === p[1]; })
-      .map(function (t) { return [BY[t.code].name, t.keluar, t.masuk, BY[t.code].unit]; });
-    return { tanggal: d[2] + '/' + d[1] + '/' + d[0], sif: p[1], jam: JAM[p[1]], petugas: o.petugas, kunjungan: o.kunjungan, film: o.film,
-      bpjs: o.bpjs, umum: o.umum, asuransi: o.asuransi, isi: o.isi, stok: stok, file: 'Operan_' + p[0] + '_' + p[1] };
+      .map(function (t) { return [BY[t.code].name, isi(t.keluar), isi(t.masuk), BY[t.code].unit]; });
+    return { tanggal: d[2] + '/' + d[1] + '/' + d[0], sif: p[1], jam: JAM[p[1]], petugas: o.petugas, kunjungan: isi(o.kunjungan), film: isi(o.film),
+      bpjs: isi(o.bpjs), umum: isi(o.umum), asuransi: isi(o.asuransi), isi: o.isi, stok: stok, file: 'Operan_' + p[0] + '_' + p[1] };
   }
   function reportActions(k) {
-    return '<div class="op-actions" data-report="' + k + '">' + [['print', 'Cetak'], ['pdf', 'Unduh PDF'], ['docx', 'Unduh Word'], ['copy', 'Salin laporan'], ['img', 'Salin gambar']].map(function (b) {
+    return '<div class="op-actions" data-report="' + k + '">' + [['pdf', 'Unduh PDF'], ['img', 'Salin laporan']].map(function (b) {
       return '<button type="button" class="secondary" data-rpt="' + b[0] + '">' + b[1] + '</button>';
     }).join('') + '</div>';
   }
@@ -215,14 +218,11 @@
       b.onclick = function () {
         var X = window.OperanExport, r = report(b.closest('[data-report]').dataset.report), act = b.dataset.rpt;
         try {
-          if (act === 'print') { $('printArea').innerHTML = X.html(r); window.print(); }
           if (act === 'pdf') { X.pdf(r); say('PDF laporan operan diunduh.'); }
-          if (act === 'docx') { X.docx(r); say('File Word laporan operan diunduh.'); }
           if (act === 'img') {
             say('Membuat gambar…');
-            X.copyReportImage(r).then(function (how) { say(how === 'salin' ? 'Gambar laporan disalin. Tinggal tempel di WhatsApp.' : 'Browser tidak mengizinkan salin gambar, jadi gambarnya diunduh.'); }, function () { say('Gambar gagal dibuat.', true); });
+            X.copyReportImage(r).then(function (how) { say(how === 'salin' ? 'Laporan disalin sebagai gambar. Tinggal tempel di WhatsApp.' : 'Browser tidak mengizinkan salin gambar, jadi gambarnya diunduh.'); }, function () { say('Gambar gagal dibuat.', true); });
           }
-          if (act === 'copy') X.copyReport(r).then(function () { say('Laporan disalin. Tempel di Word, email, atau WhatsApp.'); }, function () { say('Browser tidak mengizinkan salin. Gunakan Unduh PDF atau Word.', true); });
         } catch (e) { say(e.message, true); }
       };
     });
@@ -316,7 +316,7 @@
     }).slice(0, 60);
     $('opPane').innerHTML = (keys.length ? keys.map(function (k) {
       var o = db.operan[k], p = k.split('|');
-      return '<article class="op-log"><b>' + tgl(p[0]) + ' · Sif ' + p[1] + ' · ' + esc(o.petugas) + '</b><small>Kunjungan ' + esc(o.kunjungan) + ' · Film DI HL ' + esc(o.film) + ' · BPJS ' + esc(o.bpjs) + ' · Umum ' + esc(o.umum) + ' · Asuransi ' + esc(o.asuransi) + '</small><p>' + esc(o.isi) + '</p>' + reportActions(k) + '</article>';
+      return '<article class="op-log"><b>' + tgl(p[0]) + ' · Sif ' + p[1] + ' · ' + esc(o.petugas) + '</b><small>' + [['Kunjungan', o.kunjungan], ['Film DI HL', o.film], ['BPJS', o.bpjs], ['Umum', o.umum], ['Asuransi', o.asuransi]].filter(function (a) { return isi(a[1]); }).map(function (a) { return a[0] + ' ' + esc(a[1]); }).join(' · ') + '</small><p>' + esc(o.isi) + '</p>' + reportActions(k) + '</article>';
     }).join('') : '<p class="empty-state">Belum ada operan tervalidasi.</p>') +
       '<div class="op-backup"><p class="hint">Data tersimpan di browser perangkat ini saja. Unduh cadangan secara berkala.</p><button type="button" id="opBackup" class="secondary">Unduh cadangan</button>' +
       (isAdmin() ? ' <label>Pulihkan dari cadangan<input type="file" id="opRestore" accept=".json"></label>' : '') + '</div>';
