@@ -143,9 +143,16 @@
     rect(M, y, IN, isiH);
     isi.forEach(function (l, i) { text(l, M + 9, y + 17 + i * LH, 14); });
     y += isiH;
-    heading('3. Pemakaian stok sif ini');
-    if (r.stok && r.stok.length) table(r.stok, [IN - 270, 90, 90, 90], STOK_HEAD, 1);
+    var no = 3;
+    if (r.catatan.length) {
+      heading(no++ + '. Catatan dari sif sebelumnya');
+      r.catatan.forEach(function (c) { table([[c[1]]], [IN], [c[0]]); });
+    }
+    heading(no + '. ' + r.stokTitle);
+    var k = r.stokHead.length - 1;
+    if (r.stok.length) table(r.stok, [IN - 62 * k].concat(Array(k).fill(62)), r.stokHead, 1);
     else table([[stokNote(r)]], [IN]);
+    if (r.stokCatat) { y += 16; text(r.stokCatat, M, y, 12, false); }
     y += 44;
     text('Yang menyerahkan', M + IN / 4, y, 14, false, true);
     text('Yang menerima', M + IN * 3 / 4, y, 14, false, true);
@@ -182,8 +189,7 @@
     return [['Jumlah kunjungan pasien', r.kunjungan], ['Pemakaian film DI HL (lembar)', r.film],
       ['Jaminan BPJS', r.bpjs], ['Jaminan Umum', r.umum], ['Jaminan Asuransi', r.asuransi]];
   }
-  var STOK_HEAD = ['Nama item', 'Dipakai', 'Masuk', 'Satuan'];
-  function stokNote(r) { return r.stok === null ? 'Stok sif ini belum divalidasi.' : 'Tidak ada pemakaian atau barang masuk.'; }
+  function stokNote() { return 'Tidak ada pemakaian atau barang masuk.'; }
 
   function pdf(r) {
     if (!window.jspdf) throw new Error('Pustaka PDF belum termuat. Periksa koneksi internet.');
@@ -218,9 +224,16 @@
     room(20); put('2. Isi operan', 11, true); y += 6;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
     doc.splitTextToSize(clean(r.isi), W2).forEach(function (l) { room(5); doc.text(l, M, y); y += 5; });
-    y += 5; room(25); put('3. Pemakaian stok sif ini', 11, true); y += 3;
-    if (r.stok && r.stok.length) table(r.stok.map(function (s) { return s.map(String); }), STOK_HEAD, 95);
+    y += 5;
+    var no = 3;
+    if (r.catatan.length) {
+      room(25); put(no++ + '. Catatan dari sif sebelumnya', 11, true); y += 3;
+      r.catatan.forEach(function (c) { table([[c[1]]], [c[0]]); });
+    }
+    room(25); put(no + '. ' + r.stokTitle, 11, true); y += 3;
+    if (r.stok.length) table(r.stok.map(function (s) { return s.map(String); }), r.stokHead, 62);
     else { y += 3; put(stokNote(r), 10); y += 8; }
+    if (r.stokCatat) { room(6); put(r.stokCatat, 9); y += 6; }
     room(36); y += 6; doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
     doc.text('Yang menyerahkan', 60, y, { align: 'center' }); doc.text('Yang menerima', 150, y, { align: 'center' });
     doc.text(clean('( ' + r.petugas + ' )'), 60, y + 24, { align: 'center' }); doc.text('( ........................ )', 150, y + 24, { align: 'center' });
