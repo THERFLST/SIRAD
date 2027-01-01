@@ -29,6 +29,12 @@
   }
   var BY = {}; ITEMS.forEach(function (i) { BY[i[0]] = { code: i[0], name: i[1], unit: i[2], start: i[3] }; });
 
+  // Isi kolom Uraian: tanggal, boleh diikuti sif. Contoh: "24/12/26" atau "24 desember 2026 (pagi)".
+  function bacaUraian(teks) {
+    var m = String(teks || '').trim().match(/^(.*?)\s*\(?\s*(pagi|sore|malam)?\s*\)?$/i);
+    var shift = m && m[2] ? m[2].charAt(0).toUpperCase() + m[2].slice(1).toLowerCase() : '';
+    return { date: bacaTanggal(m ? m[1] : ''), shift: shift };
+  }
   function load() {
     var d = {}; try { d = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
     ['trx', 'manual', 'valid', 'operan', 'awal', 'draft', 'odraft'].forEach(function (k) { if (!d[k]) d[k] = k === 'trx' || k === 'manual' ? [] : {}; });
@@ -249,9 +255,13 @@
     ledger(code).forEach(function (l) {
       var t = l.t, d = tgl(t.date);
       var pakai = d + (t.shift ? ' (' + t.shift + ')' : '') + (t.ket ? ' ' + t.ket : '');
+      if (db.manual.indexOf(t) >= 0) {
+        out.push(['', d + (t.shift ? ' (' + t.shift + ')' : '') + (t.ket ? ' ' + t.ket : ''), t.masuk || '', t.keluar || '', l.sisa, t.petugas]);
+        out[out.length - 1].manual = t.ts; // bisa dihapus di layar
+        return;
+      }
       if (t.masuk) { if (out.length) out.push(['', '', '', '', '', '']); out.push([d, t.ket || 'Permintaan', t.masuk, '', l.masukBal, t.petugas]); }
       if (t.keluar || !t.masuk) out.push(['', pakai, '', t.keluar || '', l.sisa, t.petugas]);
-      if (db.manual.indexOf(t) >= 0) out[out.length - 1].manual = t.ts; // baris isian manual bisa dihapus di layar
     });
     return out;
   }
@@ -267,7 +277,7 @@
     if (isiManual) {
       var inp = function (f, label, attr) { return '<td><input data-m="' + f + '" aria-label="' + label + '" autocomplete="off" ' + attr + '></td>'; };
       var num = 'type="number" min="0" step="1" inputmode="numeric"';
-      baris.push('<tr class="op-isi">' + inp('tgl', 'Tanggal', 'type="text" placeholder="Tanggal"') + inp('ket', 'Uraian', 'type="text" placeholder="Uraian"') +
+      baris.unshift('<tr class="op-isi"><td></td>' + inp('tgl', 'Uraian (tanggal)', 'type="text" placeholder="Tanggal"') +
         inp('masuk', 'Masuk', num) + inp('keluar', 'Keluar', num) + '<td>auto</td>' + inp('paraf', 'Paraf', 'type="text" placeholder="Paraf"') + '</tr>');
     }
     while (baris.length < min) baris.push('<tr>' + new Array(7).join('<td>&nbsp;</td>') + '</tr>');
@@ -280,7 +290,7 @@
       '<div class="op-card-info">' + field('NAMA', esc(it.name)) + field('NO. KODE', esc(it.code)) + field('STOK AWAL', awal) + '</div>' +
       '<table><thead><tr><th>Tgl.</th><th>Uraian</th><th>Masuk</th><th>Keluar</th><th>Sisa</th><th>Paraf</th></tr></thead><tbody>' +
       baris.join('') + '</tbody></table>' +
-      (isiManual ? '<div class="op-isi-bar"><span data-mmsg>Ketik di baris kosong, lalu Simpan. Sisa dihitung otomatis.</span><button type="button" class="primary-action" data-msave="' + code + '">Simpan</button></div>' : '') +
+      (isiManual ? '<div class="op-isi-bar"><span data-mmsg>Isi baris paling atas (tanggal di kolom Uraian), lalu Simpan. Sisa dihitung otomatis.</span><button type="button" class="primary-action" data-msave="' + code + '">Simpan</button></div>' : '') +
       '</div>';
   }
   function cardItem(code, isiManual) {
@@ -328,15 +338,15 @@
     var terbuka = function (art) { return !!art.querySelector('.op-isi'); };
     grid.oninput = function (e) {
       if (e.target.dataset.m !== 'tgl') return;
-      var el = e.target.closest('[data-item]').querySelector('[data-mmsg]'), d = bacaTanggal(e.target.value);
-      el.className = ''; el.textContent = d ? 'Terbaca: ' + tgl(d) : 'Tulis tanggal lengkap dengan tahun, mis. 1 januari 2026.';
+      var el = e.target.closest('[data-item]').querySelector('[data-mmsg]'), u = bacaUraian(e.target.value), d = u.date;
+      el.className = ''; el.textContent = d ? 'Terbaca: ' + tgl(d) + (u.shift ? ' (' + u.shift + ')' : '') : 'Tulis tanggal lengkap dengan tahun, mis. 1 januari 2026.';
     };
     grid.onkeydown = function (e) {
       if (e.key !== 'Enter' || !e.target.dataset.m) return;
       e.preventDefault(); e.target.closest('[data-item]').querySelector('[data-msave]').click();
     };
     grid.onchange = function (e) {
-      if (e.target.dataset.m === 'tgl') { var t = bacaTanggal(e.target.value); if (t) e.target.value = tgl(t); return; }
+      if (e.target.dataset.m === 'tgl') { var u = bacaUraian(e.target.value); if (u.date) e.target.value = tgl(u.date) + (u.shift ? ' (' + u.shift + ')' : ''); return; }
       var code = e.target.dataset.awal; if (!code) return;
       var n = Number(e.target.value);
       var redraw = function () { var art = e.target.closest('[data-item]'); art.innerHTML = cardItem(code, terbuka(art)); };
@@ -354,15 +364,14 @@
         if (buka) field('tgl').focus();
       }
       if (b.dataset.msave) {
-        var v = {}; ['tgl', 'ket', 'masuk', 'keluar', 'paraf'].forEach(function (f) { v[f] = field(f).value.trim(); });
-        // Uraian "pagi/sore/malam" dipakai sebagai sif agar urutannya tepat.
-        v.shift = SHIFTS.filter(function (x) { return x.toLowerCase() === v.ket.toLowerCase(); })[0] || '';
-        if (v.shift) v.ket = '';
+        var v = {}; ['tgl', 'masuk', 'keluar', 'paraf'].forEach(function (f) { v[f] = field(f).value.trim(); });
+        var u = bacaUraian(v.tgl);
+        v.shift = u.shift; v.ket = '';
         var info = function (m) { var el = art.querySelector('[data-mmsg]'); el.textContent = m; el.className = 'op-err'; };
-        var date = bacaTanggal(v.tgl), masuk = Number(v.masuk || 0), keluar = Number(v.keluar || 0);
+        var date = u.date, masuk = Number(v.masuk || 0), keluar = Number(v.keluar || 0);
         if (!date) return info('Tanggal tidak terbaca. Contoh: 1 januari 2026 atau 01-01-2026.');
         if (![masuk, keluar].every(function (q) { return Number.isInteger(q) && q >= 0; })) return info('Masuk dan Keluar harus bilangan bulat.');
-        if (!masuk && !keluar && !v.ket && !v.paraf) return info('Isi minimal satu kolom selain tanggal.');
+        if (!masuk && !keluar && !v.paraf) return info('Isi Masuk, Keluar, atau Paraf.');
         db = load(); db.manual.push({ code: code, date: date, shift: v.shift, ket: v.ket, masuk: masuk, keluar: keluar, petugas: v.paraf, ts: Date.now() });
         if (save()) { reopen(); field('paraf').value = v.paraf; art.querySelector('[data-mmsg]').textContent = 'Tersimpan: ' + tgl(date) + '.'; }
       }
