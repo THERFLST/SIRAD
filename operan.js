@@ -277,8 +277,12 @@
     if (isiManual) {
       var inp = function (f, label, attr) { return '<td><input data-m="' + f + '" aria-label="' + label + '" autocomplete="off" ' + attr + '></td>'; };
       var num = 'type="number" min="0" step="1" inputmode="numeric"';
-      baris.unshift('<tr class="op-isi"><td></td>' + inp('tgl', 'Uraian (tanggal)', 'type="text" placeholder="Tanggal"') +
-        inp('masuk', 'Masuk', num) + inp('keluar', 'Keluar', num) + '<td>auto</td>' + inp('paraf', 'Paraf', 'type="text" placeholder="Paraf"') + '</tr>');
+      baris.unshift('<tr class="op-isi"><td></td>' +
+        '<td><input data-m="tgl" aria-label="Tanggal" autocomplete="off" type="text" placeholder="Tanggal">' +
+        '<input data-m="ket" aria-label="Keterangan" autocomplete="off" type="text" list="opKet-' + code + '" placeholder="Permintaan / SO">' +
+        '<datalist id="opKet-' + code + '"><option value="Permintaan"></option><option value="Dilakukan SO"></option></datalist></td>' +
+        inp('masuk', 'Masuk', num) + inp('keluar', 'Keluar', num) + '<td>auto</td>' +
+        '<td><select data-m="paraf" aria-label="Petugas">' + opts(PETUGAS, '', 'Petugas') + '</select></td></tr>');
     }
     while (baris.length < min) baris.push('<tr>' + new Array(7).join('<td>&nbsp;</td>') + '</tr>');
     var field = function (l, v) { return '<div><span>' + l + '</span><b>' + v + '</b></div>'; };
@@ -290,7 +294,7 @@
       '<div class="op-card-info">' + field('NAMA', esc(it.name)) + field('NO. KODE', esc(it.code)) + field('STOK AWAL', awal) + '</div>' +
       '<table><thead><tr><th>Tgl.</th><th>Uraian</th><th>Masuk</th><th>Keluar</th><th>Sisa</th><th>Paraf</th></tr></thead><tbody>' +
       baris.join('') + '</tbody></table>' +
-      (isiManual ? '<div class="op-isi-bar"><span data-mmsg>Isi baris paling atas (tanggal di kolom Uraian), lalu Simpan. Sisa dihitung otomatis.</span><button type="button" class="primary-action" data-msave="' + code + '">Simpan</button></div>' : '') +
+      (isiManual ? '<div class="op-isi-bar"><span data-mmsg>Isi baris paling atas (tanggal dan keterangan di kolom Uraian), lalu Simpan. Sisa dihitung otomatis.</span><button type="button" class="primary-action" data-msave="' + code + '">Simpan</button></div>' : '') +
       '</div>';
   }
   function cardItem(code, isiManual) {
@@ -364,14 +368,14 @@
         if (buka) field('tgl').focus();
       }
       if (b.dataset.msave) {
-        var v = {}; ['tgl', 'masuk', 'keluar', 'paraf'].forEach(function (f) { v[f] = field(f).value.trim(); });
+        var v = {}; ['tgl', 'ket', 'masuk', 'keluar', 'paraf'].forEach(function (f) { v[f] = field(f).value.trim(); });
         var u = bacaUraian(v.tgl);
-        v.shift = u.shift; v.ket = '';
+        v.shift = u.shift;
         var info = function (m) { var el = art.querySelector('[data-mmsg]'); el.textContent = m; el.className = 'op-err'; };
         var date = u.date, masuk = Number(v.masuk || 0), keluar = Number(v.keluar || 0);
         if (!date) return info('Tanggal tidak terbaca. Contoh: 1 januari 2026 atau 01-01-2026.');
         if (![masuk, keluar].every(function (q) { return Number.isInteger(q) && q >= 0; })) return info('Masuk dan Keluar harus bilangan bulat.');
-        if (!masuk && !keluar && !v.paraf) return info('Isi Masuk, Keluar, atau Paraf.');
+        if (!masuk && !keluar && !v.ket && !v.paraf) return info('Isi keterangan, Masuk, Keluar, atau Petugas.');
         db = load(); db.manual.push({ code: code, date: date, shift: v.shift, ket: v.ket, masuk: masuk, keluar: keluar, petugas: v.paraf, ts: Date.now() });
         if (save()) { reopen(); field('paraf').value = v.paraf; art.querySelector('[data-mmsg]').textContent = 'Tersimpan: ' + tgl(date) + '.'; }
       }
