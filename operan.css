@@ -91,3 +91,8 @@
 #operanApp .op-card tr.op-isi input:focus,#operanApp .op-card tr.op-isi select:focus{outline:3px solid #0f766e;outline-offset:-3px;background:#f0fdfa}
 .op-isi-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:13px}
 .op-isi-bar .op-err{color:#c62828;font-weight:700}
+
+.op-isi-bar{flex-wrap:wrap}
+.op-isi-btn{display:flex;gap:8px;margin-left:auto;align-items:center}
+#operanApp .op-isi-btn button{width:auto;margin:0}
+#operanApp .op-tambah{min-height:42px;padding:8px 14px;border:1.5px dashed #8c1d4b;border-radius:10px;background:#fff;color:#8c1d4b;font-weight:700;cursor:pointer}

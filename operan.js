@@ -311,7 +311,7 @@
         '</td><td>' + inp('masuk', t.masuk || '', 'Masuk', num) + '</td><td>' + inp('keluar', t.keluar || '', 'Keluar', num) + '</td><td class="op-sisa">' + sisa + '</td><td><select data-c="paraf" aria-label="Petugas">' + opts(list, t.petugas, '—') + '</select></td></tr>';
     };
     var out = ledger(code).map(function (l) { return row(l.t, l.sisa, l.t.auto ? 'a' + l.t.date : 'm' + l.t.ts); });
-    for (var i = 0; i < 3; i++) out.push(row({}, '', 'n' + i));
+    out.push(row({}, '', 'n0'));
     return out;
   }
   var berubah = function (el) {
@@ -368,7 +368,7 @@
       return '<tr>' + r.map(function (c, i) { return (i === 4 && c < 0 ? '<td class="op-minus">' : '<td>') + (c === '' ? '&nbsp;' : esc(c)) + '</td>'; }).join('') + '</tr>';
     });
     if (isiManual) baris = editRows(code);
-    while (baris.length < min) baris.push('<tr>' + new Array(7).join('<td>&nbsp;</td>') + '</tr>');
+    while (!isiManual && baris.length < min) baris.push('<tr>' + new Array(7).join('<td>&nbsp;</td>') + '</tr>');
     var field = function (l, v) { return '<div><span>' + l + '</span><b>' + v + '</b></div>'; };
     var awal = editable
       ? '<input type="number" min="0" step="1" inputmode="numeric" class="op-awal" data-awal="' + code + '" value="' + startOf(code) + '" aria-label="Stok awal ' + esc(it.name) + '"> ' + esc(it.unit)
@@ -378,7 +378,7 @@
       '<div class="op-card-info">' + field('NAMA', esc(it.name)) + field('NO. KODE', esc(it.code)) + field('STOK AWAL', awal) + '</div>' +
       '<table><thead><tr><th>Tgl.</th><th>Uraian</th><th>Masuk</th><th>Keluar</th><th>Sisa</th><th>Paraf</th></tr></thead><tbody>' +
       baris.join('') + '</tbody></table>' +
-      (isiManual ? '<div class="op-isi-bar"><span data-mmsg role="status">Ketuk sel untuk mengedit. Tombol panah pindah sel. Uraian: tanggal lalu keterangan.</span><button type="button" class="primary-action" data-msave="' + code + '">Simpan</button></div>' : '') +
+      (isiManual ? '<div class="op-isi-bar"><span data-mmsg role="status">Ketuk sel untuk mengedit. Tombol panah pindah sel. Uraian: tanggal lalu keterangan.</span><div class="op-isi-btn"><button type="button" class="op-tambah" data-tambah="1">+ Tambah baris</button><button type="button" class="primary-action" data-msave="' + code + '">Simpan</button></div></div>' : '') +
       '</div>';
   }
   function cardItem(code, isiManual) {
@@ -464,6 +464,13 @@
       if (b.dataset.manual) {
         if (!terbuka(art)) buka(art, true);
         else if (!adaPerubahan(art) || confirm('Perubahan belum disimpan. Tetap batal?')) { buka(art, false); filter(); }
+      }
+      if (b.dataset.tambah) {
+        var kosong = art.querySelectorAll('tr.op-isi[data-id^="n"]'), akhir = kosong[kosong.length - 1], baru = akhir.cloneNode(true);
+        baru.dataset.id = 'n' + kosong.length;
+        baru.querySelectorAll('[data-c]').forEach(function (x) { if (x.tagName === 'SELECT') x.selectedIndex = 0; else x.value = ''; });
+        baru.querySelector('.op-sisa').textContent = ''; baru.querySelector('.op-sisa').classList.remove('op-minus');
+        akhir.parentNode.appendChild(baru); hitungSisa(art, code); baru.querySelector('[data-c="uraian"]').focus();
       }
       if (b.dataset.msave) {
         var salah = simpanKartu(art, code);
