@@ -68,7 +68,10 @@
 .op-sec h4{margin:12px 0 0}
 .op-actions,.op-card-act{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 
-.op-manual{margin:0 0 10px;padding:12px;border:1px solid #c2497a;border-radius:12px;background:#fff}
-.op-manual ul{list-style:none;margin:10px 0 0;padding:0}
-.op-manual li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #eee;padding:4px 0;font-size:13px}
-.op-manual .op-err{color:#c62828;font-weight:700}
+.op-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#operanApp .op-manual-btn{flex:none;min-height:0;width:auto;margin:0;padding:6px 12px;border:1px solid #8c1d4b;border-radius:8px;background:#fff;color:#8c1d4b;font-size:12px;font-weight:700;cursor:pointer}
+#operanApp .op-card tr.op-isi td{padding:2px;background:#fff}
+#operanApp .op-card tr.op-isi input{width:100%;min-width:44px;min-height:32px;margin:0;padding:4px;border:1px solid #c2497a;border-radius:6px;background:#fff;color:#3d0f22;font-size:13px;text-align:center;box-sizing:border-box}
+#operanApp .op-card tr.op-isi input[data-m="tgl"]{min-width:76px}
+.op-isi-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px}
+.op-isi-bar .op-err{color:#c62828;font-weight:700}

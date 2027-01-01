@@ -251,38 +251,40 @@
       var pakai = d + (t.shift ? ' (' + t.shift + ')' : '') + (t.ket ? ' ' + t.ket : '');
       if (t.masuk) { if (out.length) out.push(['', '', '', '', '', '']); out.push([d, t.ket || 'Permintaan', t.masuk, '', l.masukBal, t.petugas]); }
       if (t.keluar || !t.masuk) out.push(['', pakai, '', t.keluar || '', l.sisa, t.petugas]);
+      if (db.manual.indexOf(t) >= 0) out[out.length - 1].manual = t.ts; // baris isian manual bisa dihapus di layar
     });
     return out;
   }
-  // editable = true: tampilan layar (ada isian stok awal); false: untuk cetak.
-  function cardHtml(code, editable) {
+  // editable = true: tampilan layar (ada isian stok awal); false: untuk cetak. isiManual: baris isian terbuka.
+  function cardHtml(code, editable, isiManual) {
     var it = BY[code], rows = cardRows(code), min = editable ? 6 : 12;
-    while (rows.length < min) rows.push(['', '', '', '', '', '']);
+    var baris = rows.map(function (r) {
+      return '<tr>' + r.map(function (c, i) {
+        var hapus = i === 5 && isiManual && r.manual ? ' <button type="button" class="op-x" data-mdel="' + r.manual + '" aria-label="Hapus baris ini">×</button>' : '';
+        return (i === 4 && c < 0 ? '<td class="op-minus">' : '<td>') + (c === '' ? (hapus ? '' : '&nbsp;') : esc(c)) + hapus + '</td>';
+      }).join('') + '</tr>';
+    });
+    if (isiManual) {
+      var inp = function (f, label, attr) { return '<td><input data-m="' + f + '" aria-label="' + label + '" autocomplete="off" ' + attr + '></td>'; };
+      var num = 'type="number" min="0" step="1" inputmode="numeric"';
+      baris.push('<tr class="op-isi">' + inp('tgl', 'Tanggal', 'type="text" placeholder="Tanggal"') + inp('ket', 'Uraian', 'type="text" placeholder="Uraian"') +
+        inp('masuk', 'Masuk', num) + inp('keluar', 'Keluar', num) + '<td>auto</td>' + inp('paraf', 'Paraf', 'type="text" placeholder="Paraf"') + '</tr>');
+    }
+    while (baris.length < min) baris.push('<tr>' + new Array(7).join('<td>&nbsp;</td>') + '</tr>');
     var field = function (l, v) { return '<div><span>' + l + '</span><b>' + v + '</b></div>'; };
     var awal = editable
       ? '<input type="number" min="0" step="1" inputmode="numeric" class="op-awal" data-awal="' + code + '" value="' + startOf(code) + '" aria-label="Stok awal ' + esc(it.name) + '"> ' + esc(it.unit)
       : esc(startOf(code) + ' ' + it.unit);
-    return '<div class="op-card"><div class="op-card-top"><b>Rumah Sakit Setia Mitra</b><small>Jl. RS. Fatmawati No. 80-82 Jakarta Selatan<br>(T) 021-765 6000 (F) 021-765 6875</small></div><h3>KARTU PERSEDIAAN</h3>' +
+    var tombol = editable ? '<button type="button" class="op-manual-btn" data-manual="' + code + '">' + (isiManual ? 'Selesai' : 'Isi manual') + '</button>' : '';
+    return '<div class="op-card"><div class="op-card-head"><div class="op-card-top"><b>Rumah Sakit Setia Mitra</b><small>Jl. RS. Fatmawati No. 80-82 Jakarta Selatan<br>(T) 021-765 6000 (F) 021-765 6875</small></div>' + tombol + '</div><h3>KARTU PERSEDIAAN</h3>' +
       '<div class="op-card-info">' + field('NAMA', esc(it.name)) + field('NO. KODE', esc(it.code)) + field('STOK AWAL', awal) + '</div>' +
       '<table><thead><tr><th>Tgl.</th><th>Uraian</th><th>Masuk</th><th>Keluar</th><th>Sisa</th><th>Paraf</th></tr></thead><tbody>' +
-      rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return (i === 4 && c < 0 ? '<td class="op-minus">' : '<td>') + (c === '' ? '&nbsp;' : esc(c)) + '</td>'; }).join('') + '</tr>'; }).join('') +
-      '</tbody></table></div>';
+      baris.join('') + '</tbody></table>' +
+      (isiManual ? '<div class="op-isi-bar"><span data-mmsg>Ketik di baris kosong, lalu Simpan. Sisa dihitung otomatis.</span><button type="button" class="primary-action" data-msave="' + code + '">Simpan</button></div>' : '') +
+      '</div>';
   }
-  function manualForm(code) {
-    var inp = function (f, label, attr) { return '<label>' + label + '<input data-m="' + f + '" ' + attr + '></label>'; };
-    var num = 'type="number" min="0" step="1" inputmode="numeric"';
-    var list = db.manual.filter(function (t) { return t.code === code; }).sort(function (a, b) { return a.date.localeCompare(b.date) || a.ts - b.ts; });
-    return '<div class="op-manual" data-form="' + code + '" hidden><div class="op-grid">' +
-      inp('tgl', 'Tanggal', 'type="text" autocomplete="off" placeholder="1 januari 2026 / 01.01.2026"') +
-      '<label>Sif (boleh kosong)<select data-m="shift">' + opts(SHIFTS, '', '—') + '</select></label>' +
-      inp('ket', 'Uraian (boleh kosong)', 'type="text"') + inp('masuk', 'Masuk', num) + inp('keluar', 'Keluar', num) + inp('paraf', 'Paraf', 'type="text"') +
-      '</div><p class="hint" data-mmsg>Sisa dihitung otomatis.</p><button type="button" class="primary-action" data-msave="' + code + '">Simpan ke kartu</button>' +
-      (list.length ? '<ul>' + list.map(function (t) {
-        return '<li><span>' + tgl(t.date) + (t.shift ? ' ' + t.shift : '') + ' · masuk ' + (t.masuk || '-') + ' · keluar ' + (t.keluar || '-') + (t.ket ? ' · ' + esc(t.ket) : '') + '</span><button type="button" class="op-x" data-mdel="' + t.ts + '" aria-label="Hapus isian manual">×</button></li>';
-      }).join('') + '</ul>' : '') + '</div>';
-  }
-  function cardItem(code) {
-    return cardHtml(code, true) + '<div class="op-card-act"><button type="button" class="secondary" data-img="' + code + '">Salin gambar</button><button type="button" class="secondary" data-png="' + code + '">Unduh gambar</button><button type="button" class="secondary" data-print="' + code + '">Cetak / PDF</button><button type="button" class="secondary" data-xls="' + code + '">Unduh Excel</button><button type="button" class="secondary" data-manual="' + code + '">Isi manual</button></div>' + manualForm(code);
+  function cardItem(code, isiManual) {
+    return cardHtml(code, true, isiManual) + '<div class="op-card-act"><button type="button" class="secondary" data-img="' + code + '">Salin gambar</button><button type="button" class="secondary" data-png="' + code + '">Unduh gambar</button><button type="button" class="secondary" data-print="' + code + '">Cetak / PDF</button><button type="button" class="secondary" data-xls="' + code + '">Unduh Excel</button></div>';
   }
   function cardData(code) { return { name: BY[code].name, code: code, awal: startOf(code) + ' ' + BY[code].unit, rows: cardRows(code) }; }
   function cardImage(codes, copy, filename) {
@@ -323,15 +325,21 @@
     $('opSaveAll').onclick = function () { cardImage(visible(), false, 'Semua_Kartu_Stok_' + now().date + '.png'); };
     $('opCari').oninput = function () { cardQuery = this.value; filter(); };
     filter();
+    var terbuka = function (art) { return !!art.querySelector('.op-isi'); };
     grid.oninput = function (e) {
       if (e.target.dataset.m !== 'tgl') return;
-      var el = e.target.closest('.op-manual').querySelector('[data-mmsg]'), d = bacaTanggal(e.target.value);
-      el.className = 'hint'; el.textContent = d ? 'Terbaca: ' + tgl(d) : 'Tulis tanggal lengkap dengan tahun.';
+      var el = e.target.closest('[data-item]').querySelector('[data-mmsg]'), d = bacaTanggal(e.target.value);
+      el.className = ''; el.textContent = d ? 'Terbaca: ' + tgl(d) : 'Tulis tanggal lengkap dengan tahun, mis. 1 januari 2026.';
+    };
+    grid.onkeydown = function (e) {
+      if (e.key !== 'Enter' || !e.target.dataset.m) return;
+      e.preventDefault(); e.target.closest('[data-item]').querySelector('[data-msave]').click();
     };
     grid.onchange = function (e) {
+      if (e.target.dataset.m === 'tgl') { var t = bacaTanggal(e.target.value); if (t) e.target.value = tgl(t); return; }
       var code = e.target.dataset.awal; if (!code) return;
       var n = Number(e.target.value);
-      var redraw = function () { e.target.closest('[data-item]').innerHTML = cardItem(code); };
+      var redraw = function () { var art = e.target.closest('[data-item]'); art.innerHTML = cardItem(code, terbuka(art)); };
       if (e.target.value === '' || !Number.isInteger(n) || n < 0) { redraw(); return say('Stok awal harus bilangan bulat, minimal 0.', true); }
       db.awal[code] = n;
       if (save()) { redraw(); say('Stok awal ' + BY[code].name + ' tersimpan.'); }
@@ -339,13 +347,18 @@
     grid.onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var art = b.closest('[data-item]'), code = art && art.dataset.item;
-      var form = function () { return art.querySelector('.op-manual'); };
       var field = function (f) { return art.querySelector('[data-m="' + f + '"]'); };
-      var reopen = function () { art.innerHTML = cardItem(code); form().hidden = false; };
-      if (b.dataset.manual) { form().hidden = !form().hidden; if (!form().hidden) field('tgl').focus(); }
+      var reopen = function () { art.innerHTML = cardItem(code, true); };
+      if (b.dataset.manual) {
+        var buka = !terbuka(art); art.innerHTML = cardItem(code, buka);
+        if (buka) field('tgl').focus();
+      }
       if (b.dataset.msave) {
-        var v = {}; ['tgl', 'shift', 'ket', 'masuk', 'keluar', 'paraf'].forEach(function (f) { v[f] = field(f).value.trim(); });
-        var info = function (m) { var el = art.querySelector('[data-mmsg]'); el.textContent = m; el.className = 'hint op-err'; };
+        var v = {}; ['tgl', 'ket', 'masuk', 'keluar', 'paraf'].forEach(function (f) { v[f] = field(f).value.trim(); });
+        // Uraian "pagi/sore/malam" dipakai sebagai sif agar urutannya tepat.
+        v.shift = SHIFTS.filter(function (x) { return x.toLowerCase() === v.ket.toLowerCase(); })[0] || '';
+        if (v.shift) v.ket = '';
+        var info = function (m) { var el = art.querySelector('[data-mmsg]'); el.textContent = m; el.className = 'op-err'; };
         var date = bacaTanggal(v.tgl), masuk = Number(v.masuk || 0), keluar = Number(v.keluar || 0);
         if (!date) return info('Tanggal tidak terbaca. Contoh: 1 januari 2026 atau 01-01-2026.');
         if (![masuk, keluar].every(function (q) { return Number.isInteger(q) && q >= 0; })) return info('Masuk dan Keluar harus bilangan bulat.');
