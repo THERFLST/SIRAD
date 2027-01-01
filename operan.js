@@ -285,29 +285,44 @@
   function cardRows(code) {
     var out = [];
     ledger(code).forEach(function (l) {
-      var t = l.t, d = tgl(t.date) + (t.shift ? ' (' + t.shift + ')' : '') + (t.ket ? ' ' + t.ket : '');
+      var t = l.t, d = teksUraian(t);
       out.push(['', d, t.masuk || '', t.keluar || '', l.sisa, t.petugas]);
     });
     return out;
   }
   /* ---------- isi manual: sel kartu diedit langsung ---------- */
-  // Uraian boleh "24/12/26", "1 januari 2026 permintaan", atau "24.12.26 (pagi) dilakukan SO".
-  function bacaBaris(teks) {
+  // Uraian boleh tanggal saja, keterangan saja (Permintaan / SO), atau keduanya.
+  // Angka hari saja ("3") mengikuti bulan dan tahun baris di atasnya (lalu).
+  function bacaBaris(teks, lalu) {
     var w = String(teks || '').trim().split(/\s+/), date = null, n;
     for (n = Math.min(3, w.length); n > 0; n--) { date = bacaTanggal(w.slice(0, n).join(' ')); if (date) break; }
+    if (!date && lalu && /^\d{1,2}$/.test(w[0]) && !bacaTanggal('1 ' + (w[1] || '') + ' 2000')) {
+      var p = lalu.split('-'); date = bacaTanggal(w[0] + '-' + p[1] + '-' + p[0]); n = date ? 1 : 0;
+    }
     var sisaTeks = w.slice(n).join(' '), m = sisaTeks.match(/^\(?(pagi|sore|malam)\)?(?:\s+|$)/i), shift = '';
     if (m) { shift = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(); sisaTeks = sisaTeks.slice(m[0].length); }
-    return { date: date, shift: shift, ket: sisaTeks };
+    // Diawali angka tetapi bukan tanggal yang sah: dianggap salah ketik, bukan keterangan.
+    return { date: date, shift: shift, ket: sisaTeks, salah: !date && /^\d/.test(sisaTeks) };
+  }
+  // Tanggal baris terdekat di atas baris ini.
+  function tanggalAtas(tr) {
+    var rows = [], lalu = null, r = tr.previousElementSibling;
+    while (r) { if (r.classList.contains('op-isi') && !r.hidden) rows.unshift(r); r = r.previousElementSibling; }
+    rows.forEach(function (x) { var el = x.querySelector('[data-c="uraian"]'); lalu = bacaBaris(el.value, lalu).date || el.dataset.tgl || lalu; });
+    return lalu;
+  }
+  function teksUraian(t) {
+    return t.tanpaTgl ? t.ket : tgl(t.date) + (t.shift ? ' (' + t.shift + ')' : '') + (t.ket ? ' ' + t.ket : '');
   }
   function editRows(code) {
     var num = 'type="number" min="0" step="1" inputmode="numeric"';
     var inp = function (col, val, label, attr) { return '<input data-c="' + col + '" aria-label="' + label + '" autocomplete="off" value="' + esc(val) + '" ' + (attr || 'type="text"') + '>'; };
     var row = function (t, sisa, id) {
-      var uraian = t.date ? tgl(t.date) + (t.shift ? ' (' + t.shift + ')' : '') + (t.ket ? ' ' + t.ket : '') : '';
+      var uraian = t.date ? teksUraian(t) : '';
       var list = t.petugas && PETUGAS.indexOf(t.petugas) < 0 ? PETUGAS.concat(t.petugas) : PETUGAS;
       var tombol = t.koreksi ? '<button type="button" class="op-x" data-reset="' + t.date + '" title="Kembali ke hitungan SO" aria-label="Kembali ke hitungan SO">↺</button>'
         : id.charAt(0) === 'm' ? '<button type="button" class="op-x" data-hapus="1" aria-label="Hapus baris">×</button>' : '';
-      return '<tr class="op-isi" data-id="' + id + '"><td class="op-no">' + tombol + '</td><td>' + inp('uraian', uraian, 'Uraian', t.auto ? 'type="text" data-tgl="' + t.date + '"' : 'type="text" placeholder="tanggal + keterangan"') +
+      return '<tr class="op-isi" data-id="' + id + '"><td class="op-no">' + tombol + '</td><td>' + inp('uraian', uraian, 'Uraian', t.auto || t.tanpaTgl ? 'type="text" data-tgl="' + t.date + '"' : 'type="text" placeholder="tanggal / Permintaan / SO"') +
         '</td><td>' + inp('masuk', t.masuk || '', 'Masuk', num) + '</td><td>' + inp('keluar', t.keluar || '', 'Keluar', num) + '</td><td class="op-sisa">' + sisa + '</td><td><select data-c="paraf" aria-label="Petugas">' + opts(list, t.petugas, '—') + '</select></td></tr>';
     };
     var out = ledger(code).map(function (l) { return row(l.t, l.sisa, l.t.auto ? 'a' + l.t.date : 'm' + l.t.ts); });
@@ -330,24 +345,30 @@
   }
   // Semua baris diperiksa dulu; kalau ada yang salah, tidak ada yang disimpan.
   function simpanKartu(art, code) {
-    var aksi = [], salah = null;
+    var aksi = [], salah = null, lalu = null;
     art.querySelectorAll('tr.op-isi').forEach(function (tr, n) {
       var el = function (c) { return tr.querySelector('[data-c="' + c + '"]'); };
       var id = tr.dataset.id, cells = Array.prototype.slice.call(tr.querySelectorAll('[data-c]'));
+      var atas = lalu, isiUraian = el('uraian');
+      if (!tr.hidden) lalu = bacaBaris(isiUraian.value, atas).date || isiUraian.dataset.tgl || atas;
       if (salah || !cells.some(berubah)) return;
       var teks = el('uraian').value.trim(), masuk = Number(el('masuk').value || 0), keluar = Number(el('keluar').value || 0), paraf = el('paraf').value;
       var gagal = function (m) { salah = { el: el('uraian'), pesan: 'Baris ' + (n + 1) + ': ' + m }; };
       if (![masuk, keluar].every(function (q) { return Number.isInteger(q) && q >= 0; })) return gagal('Masuk dan Keluar harus bilangan bulat.');
       if (id.charAt(0) !== 'a' && !teks && !masuk && !keluar && !paraf) return aksi.push({ id: id });
-      var b = bacaBaris(teks);
+      var b = bacaBaris(teks, atas);
       if (id.charAt(0) === 'a') {
         // Tanggal baris dari SO tetap; yang bisa diubah keterangan dan angkanya.
         var date = el('uraian').dataset.tgl;
-        if (teks && b.date !== date) return gagal('Tanggal baris dari SO tidak bisa diganti.');
+        if (b.salah || (b.date && b.date !== date)) return gagal('Tanggal baris dari SO tidak bisa diganti.');
         return aksi.push({ id: id, koreksi: { date: date, masuk: masuk, keluar: keluar, ket: b.ket, petugas: paraf } });
       }
-      if (!b.date) return gagal('Tanggal tidak terbaca. Contoh: 1 januari 2026 atau 01-01-2026.');
-      aksi.push({ id: id, baru: { code: code, date: b.date, shift: b.shift, ket: b.ket, masuk: masuk, keluar: keluar, petugas: paraf } });
+      var tanpaTgl = !b.date;
+      // Tanpa tanggal: urutannya mengikuti baris di atas.
+      if (tanpaTgl) b.date = el('uraian').dataset.tgl || atas;
+      if (b.salah) return gagal('Tanggal tidak terbaca. Contoh: 1 januari 2026, 01-01-2026, atau angka harinya saja.');
+      if (!b.date) return gagal('Baris pertama harus diisi tanggal lengkap.');
+      aksi.push({ id: id, baru: { code: code, tanpaTgl: tanpaTgl, date: b.date, shift: b.shift, ket: b.ket, masuk: masuk, keluar: keluar, petugas: paraf } });
     });
     if (salah) return salah;
     db = load();
@@ -378,7 +399,7 @@
       '<div class="op-card-info">' + field('NAMA', esc(it.name)) + field('NO. KODE', esc(it.code)) + field('STOK AWAL', awal) + '</div>' +
       '<table><thead><tr><th>Tgl.</th><th>Uraian</th><th>Masuk</th><th>Keluar</th><th>Sisa</th><th>Paraf</th></tr></thead><tbody>' +
       baris.join('') + '</tbody></table>' +
-      (isiManual ? '<div class="op-isi-bar"><span data-mmsg role="status">Ketuk sel untuk mengedit. Tombol panah pindah sel. Uraian: tanggal lalu keterangan.</span><div class="op-isi-btn"><button type="button" class="op-tambah" data-tambah="1">+ Tambah baris</button><button type="button" class="primary-action" data-msave="' + code + '">Simpan</button></div></div>' : '') +
+      (isiManual ? '<div class="op-isi-bar"><span data-mmsg role="status">Ketuk sel untuk mengedit. Tombol panah pindah sel. Uraian: tanggal dan/atau Permintaan / SO; angka hari saja mengikuti bulan di atasnya.</span><div class="op-isi-btn"><button type="button" class="op-tambah" data-tambah="1">+ Tambah baris</button><button type="button" class="primary-action" data-msave="' + code + '">Simpan</button></div></div>' : '') +
       '</div>';
   }
   function cardItem(code, isiManual) {
@@ -429,7 +450,7 @@
     grid.oninput = function (e) {
       if (!e.target.dataset.c) return;
       var art = e.target.closest('[data-item]'); hitungSisa(art, art.dataset.item);
-      if (e.target.dataset.c === 'uraian') { var b = bacaBaris(e.target.value); pesan(art, b.date ? 'Terbaca: ' + tgl(b.date) + (b.shift ? ' (' + b.shift + ')' : '') + (b.ket ? ' ' + b.ket : '') : 'Tulis tanggal lengkap dengan tahun.'); }
+      if (e.target.dataset.c === 'uraian') { var b = bacaBaris(e.target.value, tanggalAtas(e.target.closest('tr'))); pesan(art, b.date ? 'Terbaca: ' + tgl(b.date) + (b.shift ? ' (' + b.shift + ')' : '') + (b.ket ? ' ' + b.ket : '') : b.salah || !b.ket ? 'Isi tanggal, Permintaan, atau SO.' : 'Keterangan: ' + b.ket); }
     };
     // Navigasi antar sel seperti spreadsheet.
     grid.onkeydown = function (e) {
@@ -448,6 +469,10 @@
       if (next) { next.focus(); if (next.select) next.select(); }
     };
     grid.onchange = function (e) {
+      if (e.target.dataset.c === 'uraian') {
+        var h = bacaBaris(e.target.value, tanggalAtas(e.target.closest('tr')));
+        if (h.date) e.target.value = tgl(h.date) + (h.shift ? ' (' + h.shift + ')' : '') + (h.ket ? ' ' + h.ket : '');
+      }
       if (e.target.dataset.c) return;
       var code = e.target.dataset.awal; if (!code) return;
       var n = Number(e.target.value);
