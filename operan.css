@@ -71,28 +71,23 @@
 .op-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 #operanApp .op-manual-btn{flex:none;min-height:0;width:auto;margin:0;padding:6px 12px;border:1px solid #8c1d4b;border-radius:8px;background:#fff;color:#8c1d4b;font-size:12px;font-weight:700;cursor:pointer}
 
-body.op-ed-open{overflow:hidden}
-.op-ed{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(15,23,42,.6)}
-.op-ed-box{width:100%;max-width:440px;max-height:100%;overflow:auto;background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
-.op-ed button{width:auto;min-height:42px;margin:0;padding:8px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;font-weight:700;cursor:pointer}
-.op-ed button:disabled{opacity:.3;cursor:default}
-.op-ed header{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:14px 16px;background:linear-gradient(135deg,#115e59,#0d9488);color:#fff}
-.op-ed header small{display:block;color:#ccfbf1}
-.op-ed header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.5);font-size:20px}
-.op-ed nav{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;text-align:center;background:#f0fdfa}
-.op-ed nav button{min-width:52px;font-size:18px;color:#0f766e}
-.op-ed-tag{display:block;font-size:12px;color:#64748b}
-.op-ed-tag.auto{color:#0f766e;font-weight:700}
-.op-ed-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px 0}
-.op-ed-form label{display:block;margin:0;font-size:13px;font-weight:700;color:#334155}
-.op-ed-form label.wide{grid-column:1/-1}
-.op-ed-form input,.op-ed-form select{display:block;width:100%;box-sizing:border-box;min-height:42px;margin:4px 0 0;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;font-size:16px}
-.op-ed-form input[readonly]{background:#f1f5f9;color:#64748b}
-.op-ed-sisa{display:flex;justify-content:space-between;align-items:center;margin:14px 16px 0;padding:10px 14px;border-radius:10px;background:#f1f5f9}
-.op-ed-sisa b{font-size:20px}
-.op-ed-sisa b.minus{color:#c62828}
-.op-ed-note,.op-ed-msg{margin:8px 16px 0;font-size:13px;color:#475569}
-.op-ed-msg.bad{color:#c62828;font-weight:700}
-.op-ed footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:14px 16px 16px}
-.op-ed button.ok{background:#0f766e;border-color:#0f766e;color:#fff}
-.op-ed button.del{margin-right:auto;color:#c62828;border-color:#fca5a5}
+/* nama item lebih besar */
+#operanApp .op-wrap td{font-size:16px}
+#operanApp .op-wrap td:first-child{font-size:18px;font-weight:600}
+#operanApp .op-wrap th{font-size:15px}
+#operanApp .op-wrap td small{font-size:13px;font-weight:400}
+.op-combo li b{font-size:17px}
+.op-combo li small{font-size:13px}
+.op-cards .op-card{font-size:15px}
+.op-card-info b{font-size:17px}
+/* edit langsung di kartu */
+.op-cards article.op-lebar{grid-column:1/-1}
+#operanApp .op-card tr.op-isi td{padding:0;background:#fff}
+#operanApp .op-card tr.op-isi td.op-sisa{padding:4px;background:#ffe8f0;font-weight:700}
+#operanApp .op-card tr.op-isi td.op-sisa.op-minus{background:#c62828;color:#fff}
+#operanApp .op-card tr.op-isi input,#operanApp .op-card tr.op-isi select{width:100%;min-width:52px;min-height:38px;margin:0;padding:4px 6px;border:0;border-radius:0;background:transparent;color:#3d0f22;font-size:15px;text-align:center;box-sizing:border-box}
+#operanApp .op-card tr.op-isi input[data-c="uraian"]{min-width:190px}
+#operanApp .op-card tr.op-isi select{min-width:90px}
+#operanApp .op-card tr.op-isi input:focus,#operanApp .op-card tr.op-isi select:focus{outline:3px solid #0f766e;outline-offset:-3px;background:#f0fdfa}
+.op-isi-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:13px}
+.op-isi-bar .op-err{color:#c62828;font-weight:700}
