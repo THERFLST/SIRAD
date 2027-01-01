@@ -10,12 +10,28 @@
   var $ = function (id) { return document.getElementById(id); };
   var pad = function (n) { return String(n).padStart(2, '0'); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function tgl(k) { var p = k.split('-'); return +p[2] + '/' + +p[1] + '/' + p[0].slice(2); }
+  function tgl(k) { var p = k.split('-'); return p[2] + '/' + p[1] + '/' + p[0].slice(2); }
+  // Baca tanggal ketikan bebas (1 januari 2026, 01.01.2026, 01-01-26, 1/1/2026) menjadi 2026-01-01.
+  var BULAN = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'];
+  var NAMA_BULAN = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember', 'pebruari', 'agt', 'ags', 'nop', 'nopember', 'sept'];
+  var ALIAS = { pebruari: 2, agt: 8, ags: 8, nop: 11, nopember: 11, sept: 9 };
+  function bacaTanggal(teks) {
+    var m = String(teks || '').trim().toLowerCase().match(/^(\d{1,2})(?:\s*[.\/-]\s*|\s+)?(\d{1,2}|[a-z]+)(?:\s*[.\/-]\s*|\s+|(?<=[a-z]))(\d{4}|\d{2})$/);
+    if (!m) return null;
+    var b = m[2];
+    if (/^\d/.test(b)) b = +b;
+    else if (BULAN.indexOf(b) >= 0) b = BULAN.indexOf(b) + 1;
+    else if (ALIAS[b]) b = ALIAS[b];
+    else b = NAMA_BULAN.indexOf(b) >= 0 && NAMA_BULAN.indexOf(b) < 12 ? NAMA_BULAN.indexOf(b) + 1 : 0;
+    var h = +m[1], t = m[3].length === 2 ? 2000 + +m[3] : +m[3], d = new Date(t, b - 1, h);
+    if (b < 1 || b > 12 || d.getDate() !== h || d.getMonth() !== b - 1) return null;
+    return t + '-' + pad(b) + '-' + pad(h);
+  }
   var BY = {}; ITEMS.forEach(function (i) { BY[i[0]] = { code: i[0], name: i[1], unit: i[2], start: i[3] }; });
 
   function load() {
     var d = {}; try { d = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
-    ['trx', 'valid', 'operan', 'awal', 'draft', 'odraft'].forEach(function (k) { if (!d[k]) d[k] = k === 'trx' ? [] : {}; });
+    ['trx', 'manual', 'valid', 'operan', 'awal', 'draft', 'odraft'].forEach(function (k) { if (!d[k]) d[k] = k === 'trx' || k === 'manual' ? [] : {}; });
     return d;
   }
   var db = load();
@@ -37,7 +53,7 @@
 
   function startOf(code) { return db.awal[code] != null ? db.awal[code] : BY[code].start; }
   function ledger(code, extra) {
-    var list = db.trx.concat(extra || []).filter(function (t) { return t.code === code; });
+    var list = db.trx.concat(db.manual, extra || []).filter(function (t) { return t.code === code; });
     list.sort(function (a, b) { return a.date.localeCompare(b.date) || SHIFTS.indexOf(a.shift) - SHIFTS.indexOf(b.shift) || a.ts - b.ts; });
     var bal = startOf(code);
     return list.map(function (t) { bal += t.masuk - t.keluar; return { t: t, sisa: bal, masukBal: bal + t.keluar }; });
@@ -232,8 +248,9 @@
     var out = [];
     ledger(code).forEach(function (l) {
       var t = l.t, d = tgl(t.date);
-      if (t.masuk) { if (out.length) out.push(['', '', '', '', '', '']); out.push([d.replace(/\/\d+$/, ''), 'Permintaan', t.masuk, '', l.masukBal, t.petugas]); }
-      if (t.keluar) out.push(['', d + ' (' + t.shift + ')', '', t.keluar, l.sisa, t.petugas]);
+      var pakai = d + (t.shift ? ' (' + t.shift + ')' : '') + (t.ket ? ' ' + t.ket : '');
+      if (t.masuk) { if (out.length) out.push(['', '', '', '', '', '']); out.push([d, t.ket || 'Permintaan', t.masuk, '', l.masukBal, t.petugas]); }
+      if (t.keluar || !t.masuk) out.push(['', pakai, '', t.keluar || '', l.sisa, t.petugas]);
     });
     return out;
   }
@@ -251,8 +268,21 @@
       rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return (i === 4 && c < 0 ? '<td class="op-minus">' : '<td>') + (c === '' ? '&nbsp;' : esc(c)) + '</td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table></div>';
   }
+  function manualForm(code) {
+    var inp = function (f, label, attr) { return '<label>' + label + '<input data-m="' + f + '" ' + attr + '></label>'; };
+    var num = 'type="number" min="0" step="1" inputmode="numeric"';
+    var list = db.manual.filter(function (t) { return t.code === code; }).sort(function (a, b) { return a.date.localeCompare(b.date) || a.ts - b.ts; });
+    return '<div class="op-manual" data-form="' + code + '" hidden><div class="op-grid">' +
+      inp('tgl', 'Tanggal', 'type="text" autocomplete="off" placeholder="1 januari 2026 / 01.01.2026"') +
+      '<label>Sif (boleh kosong)<select data-m="shift">' + opts(SHIFTS, '', '—') + '</select></label>' +
+      inp('ket', 'Uraian (boleh kosong)', 'type="text"') + inp('masuk', 'Masuk', num) + inp('keluar', 'Keluar', num) + inp('paraf', 'Paraf', 'type="text"') +
+      '</div><p class="hint" data-mmsg>Sisa dihitung otomatis.</p><button type="button" class="primary-action" data-msave="' + code + '">Simpan ke kartu</button>' +
+      (list.length ? '<ul>' + list.map(function (t) {
+        return '<li><span>' + tgl(t.date) + (t.shift ? ' ' + t.shift : '') + ' · masuk ' + (t.masuk || '-') + ' · keluar ' + (t.keluar || '-') + (t.ket ? ' · ' + esc(t.ket) : '') + '</span><button type="button" class="op-x" data-mdel="' + t.ts + '" aria-label="Hapus isian manual">×</button></li>';
+      }).join('') + '</ul>' : '') + '</div>';
+  }
   function cardItem(code) {
-    return cardHtml(code, true) + '<div class="op-card-act"><button type="button" class="secondary" data-img="' + code + '">Salin gambar</button><button type="button" class="secondary" data-png="' + code + '">Unduh gambar</button><button type="button" class="secondary" data-print="' + code + '">Cetak / PDF</button><button type="button" class="secondary" data-xls="' + code + '">Unduh Excel</button></div>';
+    return cardHtml(code, true) + '<div class="op-card-act"><button type="button" class="secondary" data-img="' + code + '">Salin gambar</button><button type="button" class="secondary" data-png="' + code + '">Unduh gambar</button><button type="button" class="secondary" data-print="' + code + '">Cetak / PDF</button><button type="button" class="secondary" data-xls="' + code + '">Unduh Excel</button><button type="button" class="secondary" data-manual="' + code + '">Isi manual</button></div>' + manualForm(code);
   }
   function cardData(code) { return { name: BY[code].name, code: code, awal: startOf(code) + ' ' + BY[code].unit, rows: cardRows(code) }; }
   function cardImage(codes, copy, filename) {
@@ -283,7 +313,7 @@
       var words = cardQuery.toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
       grid.querySelectorAll('[data-item]').forEach(function (el) {
         var code = el.dataset.item, s = (code + ' ' + BY[code].name).toLowerCase();
-        el.hidden = words.length ? !words.every(function (w) { return s.indexOf(w) >= 0; }) : !db.trx.some(function (t) { return t.code === code; });
+        el.hidden = words.length ? !words.every(function (w) { return s.indexOf(w) >= 0; }) : !db.trx.concat(db.manual).some(function (t) { return t.code === code; });
         if (!el.hidden) shown++;
       });
       $('opKartuInfo').textContent = words.length ? shown + ' kartu ditemukan.' : shown ? shown + ' item sudah diisi harian. Item lain bisa dicari lewat kotak di atas.' : 'Belum ada stok harian yang divalidasi. Item lain bisa dicari lewat kotak di atas.';
@@ -293,6 +323,11 @@
     $('opSaveAll').onclick = function () { cardImage(visible(), false, 'Semua_Kartu_Stok_' + now().date + '.png'); };
     $('opCari').oninput = function () { cardQuery = this.value; filter(); };
     filter();
+    grid.oninput = function (e) {
+      if (e.target.dataset.m !== 'tgl') return;
+      var el = e.target.closest('.op-manual').querySelector('[data-mmsg]'), d = bacaTanggal(e.target.value);
+      el.className = 'hint'; el.textContent = d ? 'Terbaca: ' + tgl(d) : 'Tulis tanggal lengkap dengan tahun.';
+    };
     grid.onchange = function (e) {
       var code = e.target.dataset.awal; if (!code) return;
       var n = Number(e.target.value);
@@ -303,6 +338,25 @@
     };
     grid.onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
+      var art = b.closest('[data-item]'), code = art && art.dataset.item;
+      var form = function () { return art.querySelector('.op-manual'); };
+      var field = function (f) { return art.querySelector('[data-m="' + f + '"]'); };
+      var reopen = function () { art.innerHTML = cardItem(code); form().hidden = false; };
+      if (b.dataset.manual) { form().hidden = !form().hidden; if (!form().hidden) field('tgl').focus(); }
+      if (b.dataset.msave) {
+        var v = {}; ['tgl', 'shift', 'ket', 'masuk', 'keluar', 'paraf'].forEach(function (f) { v[f] = field(f).value.trim(); });
+        var info = function (m) { var el = art.querySelector('[data-mmsg]'); el.textContent = m; el.className = 'hint op-err'; };
+        var date = bacaTanggal(v.tgl), masuk = Number(v.masuk || 0), keluar = Number(v.keluar || 0);
+        if (!date) return info('Tanggal tidak terbaca. Contoh: 1 januari 2026 atau 01-01-2026.');
+        if (![masuk, keluar].every(function (q) { return Number.isInteger(q) && q >= 0; })) return info('Masuk dan Keluar harus bilangan bulat.');
+        if (!masuk && !keluar && !v.ket && !v.paraf) return info('Isi minimal satu kolom selain tanggal.');
+        db = load(); db.manual.push({ code: code, date: date, shift: v.shift, ket: v.ket, masuk: masuk, keluar: keluar, petugas: v.paraf, ts: Date.now() });
+        if (save()) { reopen(); field('paraf').value = v.paraf; art.querySelector('[data-mmsg]').textContent = 'Tersimpan: ' + tgl(date) + '.'; }
+      }
+      if (b.dataset.mdel && confirm('Hapus isian manual ini dari kartu?')) {
+        db = load(); db.manual = db.manual.filter(function (t) { return !(t.code === code && String(t.ts) === b.dataset.mdel); });
+        if (save()) reopen();
+      }
       if (b.dataset.print) { $('printArea').innerHTML = cardHtml(b.dataset.print, false); window.print(); }
       if (b.dataset.img) cardImage([b.dataset.img], true, 'Kartu_Stok_' + b.dataset.img + '.png');
       if (b.dataset.png) cardImage([b.dataset.png], false, 'Kartu_Stok_' + b.dataset.png + '.png');

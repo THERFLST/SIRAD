@@ -67,3 +67,8 @@
 .op-sec{border:1px solid var(--border);border-radius:12px;padding:4px 14px;margin:12px 0;scroll-margin-top:80px}
 .op-sec h4{margin:12px 0 0}
 .op-actions,.op-card-act{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+
+.op-manual{margin:0 0 10px;padding:12px;border:1px solid #c2497a;border-radius:12px;background:#fff}
+.op-manual ul{list-style:none;margin:10px 0 0;padding:0}
+.op-manual li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #eee;padding:4px 0;font-size:13px}
+.op-manual .op-err{color:#c62828;font-weight:700}
